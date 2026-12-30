@@ -9,7 +9,7 @@ const LOOKS = { garage: ['#2b2b30', '#ffb703', 'tile'], club: ['#0d0b14', '#ff3d
 export const SCREEN = { ctx: null, tex: null, img: null, imgUrl: '' };
 
 export function buildInterior(id) {
-  TVS.length = 0;
+  TVS.length = 0; SCREEN.mesh = null;
   const b = BUILDINGS.find((x) => x.id === id); W.reset(id); const R = W.root; const [wallC, acc, fl] = LOOKS[b.style];
   W.bounds = { x1: -RW / 2, x2: RW / 2, z1: -RD / 2, z2: RD / 2 }; W.camBounds = { x1: -RW / 2 + 0.4, x2: RW / 2 - 0.4, z1: -RD / 2 + 0.4, z2: RD / 2 - 0.4, y2: RH - 0.4 };
   floor(R, RW, RD, patternTex(fl, shade(wallC, b.style === 'cafe' || b.style === 'courtyard' ? -0.25 : 0.25), shade(wallC, b.style === 'cafe' ? -0.35 : 0.15), 6));
@@ -37,7 +37,7 @@ const shade = (c, k) => '#' + new THREE.Color(c).offsetHSL(0, 0, k * 0.5).getHex
 export function screen(R, x, y, z, w, h) {
   const c = document.createElement('canvas'); c.width = 768; c.height = 360; SCREEN.ctx = c.getContext('2d'); SCREEN.tex = new THREE.CanvasTexture(c); SCREEN.tex.colorSpace = THREE.SRGBColorSpace;
   box(R, w + 0.3, h + 0.3, 0.1, '#050505', x, y, z);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: SCREEN.tex, toneMapped: false })); m.position.set(x, y, z + 0.07); R.add(m);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: SCREEN.tex, toneMapped: false })); m.position.set(x, y, z + 0.07); R.add(m); SCREEN.mesh = m; SCREEN.w = w; SCREEN.h = h;
 }
 /* sahne ekranı: çalan şarkının kapağı, adı, kimin listesinden olduğu ve ritim çubukları */
 export function drawScreen(t, cur, label, playing) {
@@ -120,7 +120,7 @@ export function tvSet(R, x, y, z, ry, w, h) {
   const g = group(R, x, y, z); g.rotation.y = ry; box(g, w + 0.2, h + 0.2, 0.12, '#0a0a0c', 0, 0, 0, { rough: 0.4 });
   const c = document.createElement('canvas'); c.width = 512; c.height = 288; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); m.position.z = 0.07; g.add(m);
-  const tv = { c, tex }; TVS.push(tv); drawTV(tv, null); return tv;
+  const tv = { c, tex, mesh: m, w, h }; TVS.push(tv); drawTV(tv, null); return tv;
 }
 export function drawTV(tv, v) {
   const x = tv.c.getContext('2d'); const g = x.createLinearGradient(0, 0, 512, 288); g.addColorStop(0, v ? '#2a0d0d' : '#10131c'); g.addColorStop(1, v ? '#120606' : '#1b1430'); x.fillStyle = g; x.fillRect(0, 0, 512, 288);
@@ -131,7 +131,7 @@ export function drawTV(tv, v) {
 
 /* ---------- ev: salon, kanepe, TV ---------- */
 export function buildHome() {
-  TVS.length = 0;
+  TVS.length = 0; SCREEN.mesh = null;
   W.reset('home'); const R = W.root; const w = 16, d = 12;
   W.bounds = { x1: -w / 2, x2: w / 2, z1: -d / 2, z2: d / 2 }; W.camBounds = { x1: -w / 2 + 0.4, x2: w / 2 - 0.4, z1: -d / 2 + 0.4, z2: d / 2 - 0.4, y2: 4.4 };
   floor(R, w, d, patternTex('wood', '#a47148', '#8b5e3c', 4));

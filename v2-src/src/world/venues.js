@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { box, cyl, sph, group, mat, glow, signMesh, patternTex, floor } from '../core/engine.js';
 import { makeAvatar, animate } from '../core/avatar.js';
 import { W } from './world.js';
-import { screen, band, stageLights, BAND, tvSet, TVS } from './interiors.js';
+import { screen, band, stageLights, BAND, tvSet, TVS, SCREEN } from './interiors.js';
 
 // Sokağın uçlarındaki açık hava mekânları. Sokakta nereden girildiyse oraya dönülür.
 export const GATES = { arena: { x: -69.5, z: 5, ry: Math.PI / 2 }, concert: { x: 69.5, z: 5, ry: -Math.PI / 2 }, cinema: { x: 40, z: 11.2, ry: Math.PI } };
@@ -24,7 +24,7 @@ function dancers(R, n, x1, x2, z1, z2) { const L = []; for (let i = 0; i < n; i+
 
 /* ================= STADYUM ARENA ================= */
 export function buildArena() {
-  W.reset('arena'); TVS.length = 0; const R = W.root;
+  W.reset('arena'); TVS.length = 0; SCREEN.mesh = null; const R = W.root;
   W.bounds = { x1: -30, x2: 30, z1: -12, z2: 20.6 }; W.camBounds = { x1: -40, x2: 40, z1: -24, z2: 30, y2: 26 };
   floor(R, 160, 140, patternTex('tile', '#2e2a36', '#29252f', 30));
   floor(R, 64, 44, stripes('#3f8f3a', '#368232', 12), 0, 4, 1);
@@ -63,7 +63,7 @@ export function buildArena() {
 
 /* ================= AÇIK HAVA KONSERİ ================= */
 export function buildConcert() {
-  W.reset('concert'); TVS.length = 0; const R = W.root;
+  W.reset('concert'); TVS.length = 0; SCREEN.mesh = null; const R = W.root;
   W.bounds = { x1: -24, x2: 24, z1: -9.6, z2: 19.5 }; W.camBounds = { x1: -34, x2: 34, z1: -22, z2: 30, y2: 18 };
   floor(R, 140, 120, patternTex('tile', '#3d7337', '#386b33', 40));
   floor(R, 4, 30, patternTex('cobble', '#8c7b70', '#7a6a60', 6), 0, 8, 1);
@@ -93,7 +93,7 @@ export function buildConcert() {
 
 /* ================= AÇIK HAVA SİNEMASI ================= */
 export function buildCinema() {
-  W.reset('cinema'); const R = W.root; TVS.length = 0;
+  W.reset('cinema'); const R = W.root; TVS.length = 0; SCREEN.mesh = null;
   W.bounds = { x1: -19, x2: 19, z1: -10.5, z2: 18 }; W.camBounds = { x1: -28, x2: 28, z1: -20, z2: 28, y2: 16 };
   floor(R, 140, 120, patternTex('tile', '#2a2730', '#26232b', 30));
   floor(R, 40, 30, patternTex('tile', '#3a6b35', '#356331', 10), 0, 4, 1);

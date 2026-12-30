@@ -138,7 +138,7 @@ function togglePause() { MUSIC.autoHold = false; if (MUSIC.paused) { MUSIC.resum
 
 /* ================= PANELLER: harita, müzik, kişiler, sohbet ================= */
 let panel = null;
-document.querySelector('.dock').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p === 'me') { backHome(); return; } openPanel(b.dataset.p); };
+document.querySelector('.dock').onclick = (e) => { const b = e.target.closest('button'); if (!b || !b.dataset.p) return; if (b.dataset.p === 'me') { backHome(); return; } openPanel(b.dataset.p); };
 $('sClose').onclick = () => closePanel();
 function closePanel() { panel = null; $('sheet').classList.add('hidden'); }
 function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat, events: renderEvents })[p](); }
@@ -246,6 +246,7 @@ function frame() {
     NET.tick(dt, { area: W.area, x: PLAYER.obj.position.x, z: PLAYER.obj.position.z, r: PLAYER.obj.rotation.y, an: PLAYER.an });
     updatePeers(dt, t);
     BAND.playing = !!(MUSIC.cur && !MUSIC.paused && (!SP.on || SP.state?.playing !== false));
+    TV.frame(camera);
     scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreen(t, MUSIC.cur?.track, MUSIC.label(), BAND.playing); }
     pollT -= dt; if (pollT < 0) { pollT = 5; SP.poll(); }
     if (INPUT.tap) INPUT.tap = null;
@@ -280,7 +281,12 @@ checkUpdate(); document.addEventListener('visibilitychange', () => document.visi
   EVENTS.load().then(checkEvents); setInterval(() => MODE === 'world' && checkEvents(), 30000);
   SP.listeners.push(() => MODE === 'home' && renderSpotifyCard());
   initInput(renderer.domElement);
-  TV.init({ area: () => W.area, name: () => PROFILE.name || 'Biri', title: tvTitle });
-  document.querySelectorAll('.dock button').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', events: 'calendar', me: 'shirt' }[b.dataset.p], 26); });
+  TV.init({ area: () => W.area, name: () => PROFILE.name || 'Biri', title: tvTitle, seated: () => !!PLAYER.sitting, autoWatch: () => W.area === 'cinema' || !!PLAYER.sitting,
+    sitNear: () => { if (PLAYER.sitting) return PLAYER.sitting; const p = PLAYER.obj.position; let b = null, bd = 1e9; for (const st of W.seats) { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; b = st; } } if (b && bd < 16) PLAYER.sit(b); if (b) PLAYER.pitch = innerWidth < innerHeight ? 0.34 : 0.14; return b; } });
+  // telefonda menü açılır kapanır
+  const dock = document.querySelector('.dock'); const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'dock-tg'; tg.setAttribute('aria-label', 'Menüyü aç/kapat');
+  const setDock = (open) => { dock.classList.toggle('closed', !open); tg.innerHTML = `<span>${svg(open ? 'close' : 'menu', 24, 2.2)}</span>${open ? 'Gizle' : 'Menü'}`; tg.setAttribute('aria-expanded', open); LS('ms.dock', open); };
+  dock.prepend(tg); setDock(LS('ms.dock') ?? !isMobile); tg.onclick = (e) => { e.stopPropagation(); setDock(dock.classList.contains('closed')); };
+  document.querySelectorAll('.dock button[data-p]').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', events: 'calendar', me: 'shirt' }[b.dataset.p], 26); });
   window.__MS = { W, PLAYER, MUSIC, NET, LIB, SP, TV, goArea, enterWorld, openPanel, NPCS, interact };
 })();
