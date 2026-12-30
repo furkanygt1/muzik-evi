@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#1b1430" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Müzik Sokağı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+<div id="app"></div>
+
+<!-- ANA SAYFA: karakter + Spotify + sokağa çık -->
+<section id="home" class="screen">
+  <header class="home-top"><h1>Müzik Sokağı</h1><p>Karakterini yap, müziğini bağla, sokağa çık.</p></header>
+  <div class="home-panel">
+    <label class="name-row"><span>Adın</span><input id="hName" maxlength="16" placeholder="Adın" autocomplete="off" /></label>
+    <nav id="hTabs" class="tabs" aria-label="Karakter bölümleri"></nav>
+    <div id="hOpts" class="opts"></div>
+    <div id="hSpotify" class="sp-card"></div>
+    <button id="hGo" class="go" type="button">Sokağa çık</button>
+  </div>
+</section>
+
+<!-- OYUN ARAYÜZÜ -->
+<section id="hud" class="screen hidden">
+  <div class="top">
+    <div id="where" class="chip">Müzik Sokağı</div>
+    <button id="now" class="now" type="button" aria-label="Çalan şarkı">
+      <img id="nowImg" alt="" /><span class="now-t"><b id="nowTitle">Müzik yok</b><small id="nowBy"></small></span>
+    </button>
+  </div>
+  <nav class="dock" aria-label="Menü">
+    <button data-p="map" type="button"><span>🗺️</span>Harita</button>
+    <button data-p="music" type="button"><span>🎵</span>Müzik</button>
+    <button data-p="people" type="button"><span>👥</span>Kişiler</button>
+    <button data-p="chat" type="button"><span>💬</span>Sohbet</button>
+    <button data-p="me" type="button"><span>👕</span>Karakter</button>
+  </nav>
+  <div id="banner" class="banner hidden"></div>
+  <div id="joy" class="joy" aria-label="Hareket"><div id="knob" class="knob"></div></div>
+  <button id="act" class="act hidden" type="button"><span id="actIcon">👆</span><b id="actLabel"></b></button>
+  <div id="tags"></div>
+  <div id="toast" class="toast hidden"></div>
+</section>
+
+<!-- AÇILIR PANEL -->
+<section id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="sheet-head"><h2 id="sTitle"></h2><button id="sClose" type="button" aria-label="Kapat">✕</button></div>
+  <div id="sBody" class="sheet-body"></div>
+</section>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
