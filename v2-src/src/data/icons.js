@@ -18,6 +18,7 @@ const P = {
   chat: '<path d="M4 5h16v11H10l-6 4.5z"/>',
   shirt: '<path d="M8.5 3.5 3.5 6l2 5 2-1v10.5h9V10l2 1 2-5-5-2.5c-.7 1.6-2 2.5-3.5 2.5S9.2 5.1 8.5 3.5z"/>',
   tv: '<rect x="2.5" y="5" width="19" height="13" rx="2"/><path d="M8 21h8M9 2.5l3 2.5 3-2.5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="M7 4.5v15l12.5-7.5z"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',

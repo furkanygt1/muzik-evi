@@ -16,9 +16,14 @@ export const NET = {
     const ch = sb.channel('ms-world', { config: { presence: { key: this.id }, broadcast: { self: false } } }); this.ch = ch;
     ch.on('broadcast', { event: 'pos' }, ({ payload: p }) => { const P = this.peer(p.id); Object.assign(P, { area: p.a, x: p.x, z: p.z, r: p.r, an: p.an, t: performance.now() }); })
       .on('broadcast', { event: 'music' }, ({ payload: p }) => { this.music.set(p.area, p); this.fire('music', p); })
-      .on('broadcast', { event: 'askMusic' }, ({ payload: p }) => { const m = this.music.get(p.area); if (m && m.by === this.id) this.send('music', m); })
+      .on('broadcast', { event: 'askMusic' }, ({ payload: p }) => { const m = this.music.get(p.area); if (m && m.by === this.id) { this.send('music', m); this.fire('askQueue', p); } })
       .on('broadcast', { event: 'video' }, ({ payload: p }) => { this.video.set(p.area, p); this.fire('video', p); })
       .on('broadcast', { event: 'askVideo' }, ({ payload: p }) => { const v = this.video.get(p.area); if (v && v.by === this.id) this.send('video', v); })
+      .on('broadcast', { event: 'req' }, ({ payload: p }) => this.fire('req', p))
+      .on('broadcast', { event: 'vote' }, ({ payload: p }) => this.fire('vote', p))
+      .on('broadcast', { event: 'reqDone' }, ({ payload: p }) => this.fire('reqDone', p))
+      .on('broadcast', { event: 'queue' }, ({ payload: p }) => this.fire('queue', p))
+      .on('broadcast', { event: 'event' }, ({ payload: p }) => this.fire('event', p))
       .on('broadcast', { event: 'chat' }, ({ payload: p }) => this.fire('chat', p))
       .on('broadcast', { event: 'emote' }, ({ payload: p }) => this.fire('emote', p))
       .on('presence', { event: 'sync' }, () => {

@@ -14,11 +14,13 @@ export function initInput(el) {
   el.addEventListener('pointermove', (e) => { if (e.pointerId !== cid) return; INPUT.camDX += e.clientX - lx; INPUT.camDY += e.clientY - ly; lx = e.clientX; ly = e.clientY; });
   const cend = (e) => { if (e.pointerId !== cid) return; cid = null; const s = INPUT.tapStart; if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 8 && performance.now() - s.t < 350) INPUT.tap = { x: e.clientX, y: e.clientY }; };
   el.addEventListener('pointerup', cend); el.addEventListener('pointercancel', cend);
-  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; INPUT.keys.add(e.key.toLowerCase()); });
+  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; const k = e.key.toLowerCase(); if (k.startsWith('arrow')) e.preventDefault(); INPUT.keys.add(k); });
+  addEventListener('blur', () => INPUT.keys.clear());
   addEventListener('keyup', (e) => INPUT.keys.delete(e.key.toLowerCase()));
 }
 export function moveVec() {
   let x = INPUT.x, y = INPUT.y; const k = INPUT.keys;
-  if (k.has('w') || k.has('arrowup')) y = -1; if (k.has('s') || k.has('arrowdown')) y = 1; if (k.has('a') || k.has('arrowleft')) x = -1; if (k.has('d') || k.has('arrowright')) x = 1;
+  // WASD yürür; ok tuşları ve Q/E kamerayı çevirir (player.js)
+  if (k.has('w')) y = -1; if (k.has('s')) y = 1; if (k.has('a')) x = -1; if (k.has('d')) x = 1;
   const m = Math.min(1, Math.hypot(x, y)); return m < 0.12 ? { x: 0, y: 0, m: 0 } : { x: x / Math.max(1, Math.hypot(x, y)), y: y / Math.max(1, Math.hypot(x, y)), m };
 }

@@ -15,7 +15,7 @@ export const LOOK_OPTS = {
   hat: [['none', 'Yok'], ['beanie', 'Bere'], ['cap', 'Kep'], ['fedora', 'Fötr'], ['headphones', 'Kulaklık']],
   glasses: [['none', 'Yok'], ['round', 'Yuvarlak'], ['sun', 'Güneş']],
 };
-export const DEFAULT_LOOK = { body: 'regular', skin: '#eac09c', hair: 'short', hairColor: '#3b2416', beard: 'stubble', top: 'hoodie', topColor: '#1d3557', pants: '#22223b', shoes: '#f8f9fa', hat: 'none', glasses: 'none' };
+export const DEFAULT_LOOK = { body: 'regular', skin: '#eac09c', hair: 'short', hairColor: '#3b2416', beard: 'none', top: 'hoodie', topColor: '#1d3557', pants: '#22223b', shoes: '#f8f9fa', hat: 'none', glasses: 'none' };
 
 const cap = (r, h, c) => new THREE.Mesh(new THREE.CapsuleGeometry(r, h, 6, 12), mat(c, { rough: 0.7 }));
 const add = (p, m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; };
@@ -70,7 +70,7 @@ function hairMesh(head, L) {
 }
 function beardMesh(head, L) {
   const c = mat(L.hairColor, { rough: 0.95 });
-  if (L.beard === 'stubble') { const m = add(head, new THREE.Mesh(new THREE.SphereGeometry(0.204, 16, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.62, Math.PI * 0.22), mat(L.hairColor, { opacity: 0.22 })), 0, 0, 0); m.castShadow = false; }
+  if (L.beard === 'stubble') { const m = add(head, new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.6, Math.PI * 0.26), new THREE.MeshStandardMaterial({ color: L.hairColor, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: 1 })), 0, 0, 0); m.scale.set(1.02, 1.1, 1.02); m.castShadow = false; } // kafa küresiyle aynı ölçek: tırtık olmasın
   if (L.beard === 'mustache') add(head, new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.03), c), 0, -0.055, 0.19);
   if (L.beard === 'goatee') { add(head, new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.022, 0.03), c), 0, -0.055, 0.19); add(head, new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.05), c), 0, -0.15, 0.16); }
   if (L.beard === 'full') add(head, new THREE.Mesh(new THREE.SphereGeometry(0.212, 16, 10, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.4), c), 0, -0.01, 0.01);

@@ -15,7 +15,8 @@ export const PLAYER = {
   update(dt, t, W) {
     const p = this.obj.position; const mv = moveVec();
     // kamera sürükleme
-    this.yaw -= INPUT.camDX * 0.0055; this.pitch = Math.min(0.9, Math.max(0.08, this.pitch + INPUT.camDY * 0.004)); INPUT.camDX = INPUT.camDY = 0;
+    const K = INPUT.keys, kr = ((K.has('arrowleft') || K.has('q')) ? 1 : 0) - ((K.has('arrowright') || K.has('e')) ? 1 : 0), kp = (K.has('arrowdown') ? 1 : 0) - (K.has('arrowup') ? 1 : 0);
+    this.yaw -= INPUT.camDX * 0.0055 - kr * dt * 2.2; this.pitch = Math.min(0.9, Math.max(0.08, this.pitch + INPUT.camDY * 0.004 + kp * dt * 0.9)); INPUT.camDX = INPUT.camDY = 0;
     if (mv.m > 0 && this.sitting) this.stand();
     if (this.sitting) { animate(this.obj, 'sit', t); this.an = 'sit'; }
     else {

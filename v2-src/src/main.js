@@ -15,6 +15,8 @@ import { BUILDINGS, VENUES } from './data/genres.js';
 import { buildArena, buildConcert, buildCinema, GATES } from './world/venues.js';
 import { TV } from './services/tv.js';
 import { svg, AREA_ICON } from './data/icons.js';
+import { emblem } from './data/emblems.js';
+import { EVENTS, PROFILES } from './services/events.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,8 +52,8 @@ function renderSpotifyCard() {
   const n = LIB.tracks.length; c.innerHTML = `<span style="font-size:26px">🟢</span><b>${esc(SP.me?.display_name || 'Spotify')} bağlı<small id="libInfo">${LIB.loading ? 'Şarkıların yükleniyor…' : n ? n + ' şarkı odalara dağıtıldı' : 'Şarkıların hazırlanıyor…'}</small></b>`;
 }
 $('hTabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; renderHome(); };
-$('hOpts').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; PROFILE.look[tab] = b.dataset.v; LS('ms.look', PROFILE.look); refreshPreview(); renderHome(); };
-$('hName').oninput = (e) => { PROFILE.name = e.target.value.trim().slice(0, 16); LS('ms.name', PROFILE.name); };
+$('hOpts').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; PROFILE.look[tab] = b.dataset.v; LS('ms.look', PROFILE.look); refreshPreview(); renderHome(); saveProfile(); };
+$('hName').oninput = (e) => { PROFILE.name = e.target.value.trim().slice(0, 16); LS('ms.name', PROFILE.name); saveProfile(); };
 $('hGo').onclick = () => { if (!PROFILE.name) { $('hName').focus(); toast('Önce bir ad yaz'); return; } enterWorld(); };
 
 async function syncLibrary() {
@@ -136,7 +138,7 @@ let panel = null;
 document.querySelector('.dock').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p === 'me') { backHome(); return; } openPanel(b.dataset.p); };
 $('sClose').onclick = () => closePanel();
 function closePanel() { panel = null; $('sheet').classList.add('hidden'); }
-function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat })[p](); }
+function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat, events: renderEvents })[p](); }
 function renderMap() {
   $('sTitle').innerHTML = svg('map', 22, 2) + ' Harita';
   // dikey şema: sokak yukarıdan (batı, Arena) aşağı (doğu, konser) akar; mekânlar solda, evin/park/sinema sağda
@@ -150,7 +152,7 @@ function renderMap() {
   const me = posOf(W.area, PLAYER.obj.position.x);
   const people = [...NET.peers.values()].map((p) => posOf(p.area, p.x)).filter(Boolean);
   $('sBody').innerHTML = `<div class="mapbox" style="height:68vh"><div class="map-street"></div>
-    ${pins.map((p) => `<button type="button" class="pin ${p.side} ${W.area === p.area ? 'here' : ''}" data-a="${p.area}" style="left:${p.l}%;top:${p.t}%;--c:${p.c}"><span>${svg(AREA_ICON[p.area], 26, 1.7)}</span><b>${esc(p.name)}</b></button>`).join('')}
+    ${pins.map((p) => `<button type="button" class="pin ${p.side} ${W.area === p.area ? 'here' : ''}" data-a="${p.area}" style="left:${p.l}%;top:${p.t}%;--c:${p.c}"><span>${emblem(p.area, 48)}</span><b>${esc(p.name)}</b></button>`).join('')}
     ${people.map((p) => `<div class="dot" style="left:${p.l + 3}%;top:${p.t + 2}%;background:#ffd166"></div>`).join('')}
     ${me ? `<div class="dot me" style="left:${me.l}%;top:${me.t}%"></div>` : ''}</div>
     <p style="color:var(--muted);font-weight:700;margin:10px 2px 0">Bir yere dokun, oraya git. Mavi nokta sensin, sarılar diğer oyuncular.</p>`;
@@ -160,16 +162,50 @@ function renderMusic() {
   const b = MUSIC.building(); $('sTitle').innerHTML = svg('music', 22, 2) + ' ' + esc(b ? b.name : 'Müzik');
   const c = MUSIC.cur; let h = '';
   if (!SP.on) h += `<div class="sp-card off"><b>Spotify bağlı değil<small>Bağlayınca odalar senin şarkılarınla çalar.</small></b><button class="btn" type="button" id="mSp">Bağla</button></div>`;
-  if (c) h += `<div class="row"><img src="${esc(c.track.img)}" alt=""><span class="grow"><b>${esc(c.track.n)}</b><small>${esc(c.track.a)} · ♪ ${esc(MUSIC.label())}</small></span><button class="btn" type="button" id="mNext" aria-label="Sonraki şarkı">⏭</button></div>`;
+  if (c) h += `<div class="row"><img src="${esc(c.track.img)}" alt=""><span class="grow"><b>${esc(c.track.n)}</b><small>${esc(c.track.a)} · ♪ ${esc(MUSIC.label())}</small></span>${MUSIC.isDJ() ? '<button class="btn" type="button" id="mNext" aria-label="Sonraki şarkı">⏭</button>' : ''}</div>`;
   if (SP.on) h += `<button class="btn big-pp ${MUSIC.paused ? 'pri' : ''}" type="button" id="mPP">${svg(MUSIC.paused ? 'play' : 'pause', 22, 2.4)} ${MUSIC.paused ? 'Müziği devam ettir' : 'Müziği durdur'}</button>`;
-  if (!b) h += '<p style="color:var(--muted);font-weight:700">Burada oda müziği yok. Bir mekâna gir: odaya ilk giren kendi listesinden çalar, sonra gelenler aynı şarkıyı dinler.</p>';
-  else { const list = LIB.forGenres(b.genres); h += `<input class="search" id="mQ" placeholder="Listende ara (${list.length} şarkı bu odaya uygun)" />` + `<div id="mList"></div>`; }
+  if (!b) h += '<p style="color:var(--muted);font-weight:700">Burada oda müziği yok. Bir mekâna gir: odaya ilk giren DJ olur ve kendi listesinden çalar; sonra gelenler aynı şarkıyı dinler, şarkı ister ve oy verir.</p>';
+  else { const list = LIB.forGenres(b.genres); h += `<div id="mQueue"></div><p class="muted" style="margin:4px 2px 8px">${MUSIC.isDJ() ? 'DJ sensin: dokunduğun şarkı hemen çalar.' : 'DJ ' + esc(c.byName) + ': dokunduğun şarkı sıraya girer, en çok oy alan sıradaki olur.'}</p><input class="search" id="mQ" placeholder="Listende ara (${list.length} şarkı bu odaya uygun)" /><div id="mList"></div>`; }
   $('sBody').innerHTML = h;
   $('mSp') && ($('mSp').onclick = () => SP.login()); $('mPP') && ($('mPP').onclick = () => togglePause()); $('mNext') && ($('mNext').onclick = () => { MUSIC.next(); renderMusic(); });
-  if (b) { const draw = (q) => { const list = LIB.forGenres(b.genres).filter((t) => !q || (t.n + ' ' + t.a).toLocaleLowerCase('tr').includes(q)).slice(0, 80); $('mList').innerHTML = list.map((t) => `<button class="row" type="button" data-id="${t.id}"><img src="${esc(t.img)}" alt="" loading="lazy"><span class="grow"><b>${esc(t.n)}</b><small>${esc(t.a)}</small></span></button>`).join('') || '<p style="color:var(--muted)">Bu odaya uygun şarkın yok.</p>'; };
+  if (b) { renderQueue(); const draw = (q) => { const list = LIB.forGenres(b.genres).filter((t) => !q || (t.n + ' ' + t.a).toLocaleLowerCase('tr').includes(q)).slice(0, 80); $('mList').innerHTML = list.map((t) => `<button class="row" type="button" data-id="${t.id}"><img src="${esc(t.img)}" alt="" loading="lazy"><span class="grow"><b>${esc(t.n)}</b><small>${esc(t.a)}</small></span><span class="tag">${MUSIC.isDJ() ? '▶ Çal' : '＋ İste'}</span></button>`).join('') || '<p style="color:var(--muted)">Bu odaya uygun şarkın yok.</p>'; };
     draw(''); $('mQ').oninput = (e) => draw(e.target.value.toLocaleLowerCase('tr').trim());
-    $('mList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (!r) return; const t = LIB.tracks.find((x) => x.id === r.dataset.id); MUSIC.playMine(t); closePanel(); toast('🎵 Senin listenden: ' + t.n); }; }
+    $('mList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (!r) return; const t = LIB.tracks.find((x) => x.id === r.dataset.id);
+      if (MUSIC.isDJ()) { MUSIC.playMine(t); closePanel(); toast('🎵 Çalıyor: ' + t.n); } else { MUSIC.request(t); toast('＋ Sıraya eklendi: ' + t.n); } }; }
 }
+function renderQueue() {
+  const el = $('mQueue'); if (!el) return; const Q = [...MUSIC.queue].sort((a, z) => z.votes.length - a.votes.length || a.at - z.at);
+  el.innerHTML = Q.length ? `<h3 class="qh">Sıradakiler · istekler</h3>` + Q.map((q, i) => `<div class="row"><img src="${esc(q.track.img)}" alt=""><span class="grow"><b>${i === 0 ? '⏭ ' : ''}${esc(q.track.n)}</b><small>${esc(q.track.a)} · ${esc(q.byName)} istedi</small></span><button class="btn vote ${q.votes.includes(NET.id) ? 'on' : ''}" type="button" data-v="${q.rid}" aria-label="Oy ver">👍 ${q.votes.length}</button></div>`).join('') : '';
+  el.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) MUSIC.vote(b.dataset.v); };
+}
+MUSIC.on(() => panel === 'music' && renderQueue());
+/* ---------- etkinlik takvimi ---------- */
+const PLACES = () => [...VENUES, ...BUILDINGS].map((b) => [b.id, b.name]).concat([['street', 'Müzik Sokağı'], ['home', 'Benim evim']]);
+const when = (iso) => { const d = new Date(iso), now = new Date(); const day = d.toDateString() === now.toDateString() ? 'Bugün' : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? 'Yarın' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }); return day + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); };
+async function renderEvents(reload = true) {
+  $('sTitle').innerHTML = svg('calendar', 22, 2) + ' Etkinlikler';
+  const def = new Date(Date.now() + 3600e3); def.setMinutes(0, 0, 0); const loc = new Date(def - def.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const L = EVENTS.upcoming();
+  $('sBody').innerHTML = `${L.length ? L.map((e) => `<div class="row"><span class="emb-s">${emblem(GATES[e.area] || BUILDINGS.some((b) => b.id === e.area) || e.area === 'home' ? e.area : 'concert', 44)}</span><span class="grow"><b>${esc(e.title)}</b><small>${EVENTS.live(e) ? '<span style="color:#7cff9a">● Şimdi</span>' : esc(when(e.starts_at))} · ${esc(areaName(e.area))} · ${esc(e.by_name || '')}</small></span><button class="btn pri" type="button" data-go="${esc(e.area)}">Git</button></div>`).join('') : '<p class="muted">Yakında etkinlik yok. İlkini sen kur: arkadaşlarına "bu akşam 21:00 Arena\'da" de.</p>'}
+    <form id="evF" class="ev-form"><h3 class="qh">Yeni etkinlik</h3><input class="search" id="evT" maxlength="60" placeholder="Ne olacak? (ör. Duman gecesi, film akşamı)" required />
+      <div style="display:flex;gap:8px"><select class="search" id="evA">${PLACES().map(([id, n]) => `<option value="${id}"${id === 'arena' ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><input class="search" id="evD" type="datetime-local" value="${loc}" required /></div>
+      <button class="btn pri" type="submit" style="width:100%">Etkinliği duyur</button></form>`;
+  $('sBody').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { window.closePanel(); goArea(b.dataset.go); }));
+  $('evF').onsubmit = async (e) => { e.preventDefault(); const t = $('evT').value.trim(), d = $('evD').value; if (!t || !d) return; if (Date.parse(d) < Date.now() - 6e5) { toast('Geçmiş bir saat seçtin'); return; }
+    try { await EVENTS.add(t, $('evA').value, d); toast('📅 Etkinlik duyuruldu'); renderEvents(false); } catch { toast('Etkinlik kaydedilemedi, internetini kontrol et'); } };
+  if (reload && await EVENTS.load() && panel === 'events') renderEvents(false);
+}
+function checkEvents() { const e = EVENTS.due(); if (!e) return; const b = $('vBanner'); b.innerHTML = `<span>🎉 <b>${esc(e.title)}</b> başladı · ${esc(areaName(e.area))}</span><button class="btn pri" type="button" id="evGo">Git</button><button class="btn" type="button" id="evNo" aria-label="Kapat">✕</button>`; b.classList.remove('hidden'); $('evGo').onclick = () => { b.classList.add('hidden'); goArea(e.area); }; $('evNo').onclick = () => b.classList.add('hidden'); }
+
+/* ---------- kalıcı profil: Spotify hesabına bağlı, her cihazda aynı karakter ---------- */
+async function syncProfile() {
+  const id = SP.me?.id; if (!id) return;
+  const r = await PROFILES.get(id).catch(() => null);
+  if (r && (!LS('ms.look') || !PROFILE.name)) { if (r.name) { PROFILE.name = r.name; LS('ms.name', r.name); } if (r.look) { PROFILE.look = { ...DEFAULT_LOOK, ...r.look }; LS('ms.look', PROFILE.look); } if (MODE === 'home') { refreshPreview(); renderHome(); } }
+  else PROFILES.save(id, PROFILE.name, PROFILE.look);
+}
+const saveProfile = () => SP.me?.id && PROFILES.save(SP.me.id, PROFILE.name, PROFILE.look);
+
 function renderPeople() {
   $('sTitle').textContent = '👥 Kişiler'; const P = [...NET.peers.values()];
   const where = (a) => BUILDINGS.find((b) => b.id === a)?.name || (a === 'home' ? 'Evinde' : 'Sokakta');
@@ -231,10 +267,11 @@ addEventListener('resize', () => { if (MODE === 'home') homeScene(); });
   homeScene(); renderHome(); frame();
   document.fonts?.ready.then(() => setTimeout(splashReady, 500)) ?? setTimeout(splashReady, 800);
   if (await SP.handleRedirect().catch(() => false)) toast('🟢 Spotify bağlandı');
-  renderSpotifyCard(); syncLibrary();
+  renderSpotifyCard(); syncLibrary(); syncProfile();
+  EVENTS.load().then(checkEvents); setInterval(() => MODE === 'world' && checkEvents(), 30000);
   SP.listeners.push(() => MODE === 'home' && renderSpotifyCard());
   initInput(renderer.domElement);
   TV.init({ area: () => W.area, name: () => PROFILE.name || 'Biri', title: tvTitle });
-  document.querySelectorAll('.dock button').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', me: 'shirt' }[b.dataset.p], 26); });
+  document.querySelectorAll('.dock button').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', events: 'calendar', me: 'shirt' }[b.dataset.p], 26); });
   window.__MS = { W, PLAYER, MUSIC, NET, LIB, SP, TV, goArea, enterWorld, openPanel, NPCS, interact };
 })();
