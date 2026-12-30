@@ -262,6 +262,12 @@ function splashReady() {
   $('splash').onclick = go; $('splash').onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && go();
 }
 addEventListener('resize', () => { if (MODE === 'home') homeScene(); });
+/* yeni yayın varsa kendini yenile (bir sürüm için bir kez) */
+async function checkUpdate() {
+  try { const { v } = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json());
+    if (v && v !== __BUILD__ && sessionStorage.getItem('ms.upd') !== v) { sessionStorage.setItem('ms.upd', v); location.replace(location.pathname + '?v=' + v + location.hash); } } catch { }
+}
+checkUpdate(); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && MODE !== 'world' && checkUpdate());
 (async () => {
   $('spBar').style.width = '55%';
   homeScene(); renderHome(); frame();
