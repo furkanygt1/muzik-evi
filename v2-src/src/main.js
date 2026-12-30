@@ -66,12 +66,15 @@ async function syncLibrary() {
 function enterWorld() {
   MODE = 'world'; $('home').classList.add('hidden'); $('hud').classList.remove('hidden');
   PLAYER.obj = makeAvatar(PROFILE.look); scene.add(PLAYER.obj);
+  MUSIC.paused = true; MUSIC.autoHold = true; // girişte müzik kendiliğinden başlamaz; ▶ ya da başka bir mekâna geçince başlar
   const last = LS('ms.place'); goArea(last?.area && (last.area === 'street' || last.area === 'home' || GATES[last.area] || BUILDINGS.some((b) => b.id === last.area)) ? last.area : 'street', last);
   NET.join({ name: PROFILE.name, look: PROFILE.look, area: W.area }).catch(() => { });
+  if (MUSIC.building()) setTimeout(() => MUSIC.paused && toast('🎵 Müzik kapalı. Başlatmak için üstteki ▶'), 1500);
   SP.initWebPlayer().catch(() => { });
 }
 function goArea(area, at) {
   const from = W.area; MUSIC.leave(); PLAYER.sitting = null;
+  if (MUSIC.autoHold && from !== 'lobby') { MUSIC.autoHold = false; MUSIC.paused = false; }
   if (TV.open_) TV.close();
   if (area === 'street') { buildStreet(); const i = BUILDINGS.findIndex((b) => b.id === from); const G = GATES[from]; const x = G ? G.x : i >= 0 ? doorX(i) : from === 'home' ? -40 : 0; const z = G ? G.z : i >= 0 ? -1.6 : from === 'home' ? 11 : 4; PLAYER.place(at?.x ?? x, at?.z ?? z, at ? at.ry : G ? G.ry : from === 'home' ? Math.PI : 0); }
   else if (GATES[area]) { ({ arena: buildArena, concert: buildConcert, cinema: buildCinema })[area](); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
@@ -131,7 +134,7 @@ function renderNow() {
 }
 $('now').onclick = () => openPanel('music');
 $('nowPP').onclick = () => togglePause();
-function togglePause() { if (MUSIC.paused) { MUSIC.resume(); toast('▶ Müzik devam ediyor'); } else { MUSIC.pause(); toast('⏸ Müzik durdu'); } if (panel === 'music') setTimeout(renderMusic, 50); }
+function togglePause() { MUSIC.autoHold = false; if (MUSIC.paused) { MUSIC.resume(); toast('▶ Müzik devam ediyor'); } else { MUSIC.pause(); toast('⏸ Müzik durdu'); } if (panel === 'music') setTimeout(renderMusic, 50); }
 
 /* ================= PANELLER: harita, müzik, kişiler, sohbet ================= */
 let panel = null;

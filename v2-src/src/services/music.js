@@ -47,11 +47,11 @@ export const MUSIC = {
   },
   /* başkasından şarkı gelince (ya da sahibi değiştirince) */
   remote(m) { if (m.area !== this.area) return; if (!this.cur || this.cur.at !== m.at || this.cur.track.id !== m.track.id) this.follow(m); },
-  next() { this.paused = false; this.startMine(); },
+  next() { this.paused = false; this.autoHold = false; this.startMine(); },
   /* durdur / devam: oda müziği akmaya devam eder, sen sessize alırsın; devamda canlı yerden girersin */
   async pause() { this.paused = true; this.emit(); if (SP.on) await SP.pause(); },
   async resume() { this.paused = false; this.emit(); const m = this.cur; if (m && m.area === this.area && this.alive(m)) await this.apply(m); else if (this.building()) this.startMine(); else if (SP.on) await SP.resume(); },
-  playMine(t) { this.paused = false; this.startMine(t); },
+  playMine(t) { this.paused = false; this.autoHold = false; this.startMine(t); },
   /* istek ve oylama: DJ başkasıysa şarkı sıraya girer, en çok oy alan sıradaki olur */
   request(t) { const it = { rid: NET.id + Date.now().toString(36), track: { id: t.id, n: t.n, a: t.a, img: t.img, big: t.big, d: t.d }, by: NET.id, byName: NET.profile?.name || 'Biri', votes: [NET.id], at: Date.now() }; this.queue.push(it); NET.send('req', { area: this.area, item: it }); this.emit(); },
   vote(rid) { const q = this.queue.find((x) => x.rid === rid); if (!q) return; const on = !q.votes.includes(NET.id); q.votes = on ? [...q.votes, NET.id] : q.votes.filter((v) => v !== NET.id); NET.send('vote', { area: this.area, rid, by: NET.id, on }); this.emit(); },
