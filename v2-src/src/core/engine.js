@@ -78,8 +78,9 @@ export function patternTex(kind, a, b, repeat = 4) {
   if (kind === 'brick') { for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x * 7 + y * 3) % 5 ? a : b; g.fillRect(x * 32 + (y % 2) * 16 - 16, y * 16, 30, 14); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-export function floor(parent, w, d, tex, x = 0, z = 0) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+// layer > 0: üst üste binen zeminler (halı, çim) titremesin diye derinlikte öne alınır
+export function floor(parent, w, d, tex, x = 0, z = 0, layer = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: layer > 0, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer * 4 }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0, z); m.receiveShadow = true; parent.add(m); return m;
 }
 

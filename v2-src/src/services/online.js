@@ -1,13 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Tek sunucu: herkes aynı "dünya" kanalında. Konumlar, kim nerede, odalarda ne çalıyor.
-const SB_URL = 'https://zvjuvbvpxahzzevskivt.supabase.co';
-const SB_KEY = 'sb_publishable_rbA3uD-LSJAM9O8SE726zQ_n37gLu8A';
+export const SB_URL = 'https://zvjuvbvpxahzzevskivt.supabase.co';
+export const SB_KEY = 'sb_publishable_rbA3uD-LSJAM9O8SE726zQ_n37gLu8A';
 export const sb = createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
 
 export const NET = {
   id: localStorage.getItem('ms.id') || (() => { const v = 'u' + Math.random().toString(36).slice(2, 10); localStorage.setItem('ms.id', v); return v; })(),
-  ch: null, peers: new Map(), music: new Map(), on: false, handlers: {},
+  ch: null, peers: new Map(), music: new Map(), video: new Map(), on: false, handlers: {},
   onEvent(ev, f) { (this.handlers[ev] ||= []).push(f); },
   fire(ev, p) { (this.handlers[ev] || []).forEach((f) => f(p)); },
 
@@ -17,6 +17,8 @@ export const NET = {
     ch.on('broadcast', { event: 'pos' }, ({ payload: p }) => { const P = this.peer(p.id); Object.assign(P, { area: p.a, x: p.x, z: p.z, r: p.r, an: p.an, t: performance.now() }); })
       .on('broadcast', { event: 'music' }, ({ payload: p }) => { this.music.set(p.area, p); this.fire('music', p); })
       .on('broadcast', { event: 'askMusic' }, ({ payload: p }) => { const m = this.music.get(p.area); if (m && m.by === this.id) this.send('music', m); })
+      .on('broadcast', { event: 'video' }, ({ payload: p }) => { this.video.set(p.area, p); this.fire('video', p); })
+      .on('broadcast', { event: 'askVideo' }, ({ payload: p }) => { const v = this.video.get(p.area); if (v && v.by === this.id) this.send('video', v); })
       .on('broadcast', { event: 'chat' }, ({ payload: p }) => this.fire('chat', p))
       .on('broadcast', { event: 'emote' }, ({ payload: p }) => this.fire('emote', p))
       .on('presence', { event: 'sync' }, () => {

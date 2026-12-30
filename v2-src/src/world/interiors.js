@@ -9,6 +9,7 @@ const LOOKS = { garage: ['#2b2b30', '#ffb703', 'tile'], club: ['#0d0b14', '#ff3d
 export const SCREEN = { ctx: null, tex: null, img: null, imgUrl: '' };
 
 export function buildInterior(id) {
+  TVS.length = 0;
   const b = BUILDINGS.find((x) => x.id === id); W.reset(id); const R = W.root; const [wallC, acc, fl] = LOOKS[b.style];
   W.bounds = { x1: -RW / 2, x2: RW / 2, z1: -RD / 2, z2: RD / 2 }; W.camBounds = { x1: -RW / 2 + 0.4, x2: RW / 2 - 0.4, z1: -RD / 2 + 0.4, z2: RD / 2 - 0.4, y2: RH - 0.4 };
   floor(R, RW, RD, patternTex(fl, shade(wallC, b.style === 'cafe' || b.style === 'courtyard' ? -0.25 : 0.25), shade(wallC, b.style === 'cafe' ? -0.35 : 0.15), 6));
@@ -28,11 +29,12 @@ export function buildInterior(id) {
   W.inter({ x: 0, z: RD / 2 - 1.2, r: 1.8, icon: '🚪', label: 'Sokağa çık', act: 'exit', area: id });
   signMesh(R, b.name, '', '#000', acc, 7, 0, RH - 0.8, -RD / 2 + 0.22);
   DECOR[b.style](R, acc, wallC);
+  tvSet(R, -5.6, 2.4, RD / 2 - 0.25, Math.PI, 2.6, 1.5); W.inter({ x: -5.6, z: RD / 2 - 1.7, r: 1.7, icon: '📺', label: 'TV: YouTube, araştır', act: 'tv' });
   W.spawn = { x: 0, z: 3.2, ry: Math.PI };
 }
 const shade = (c, k) => '#' + new THREE.Color(c).offsetHSL(0, 0, k * 0.5).getHexString();
 
-function screen(R, x, y, z, w, h) {
+export function screen(R, x, y, z, w, h) {
   const c = document.createElement('canvas'); c.width = 768; c.height = 360; SCREEN.ctx = c.getContext('2d'); SCREEN.tex = new THREE.CanvasTexture(c); SCREEN.tex.colorSpace = THREE.SRGBColorSpace;
   box(R, w + 0.3, h + 0.3, 0.1, '#050505', x, y, z);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: SCREEN.tex, toneMapped: false })); m.position.set(x, y, z + 0.07); R.add(m);
@@ -53,20 +55,20 @@ export function drawScreen(t, cur, label, playing) {
 }
 function wrap(x, s, X, Y, w, lh, max) { const words = s.split(' '); let line = '', n = 0; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (x.measureText(t).width > w && line) { x.fillText(line, X, Y + n * lh); line = wd; if (++n >= max) return; } else line = t; } x.fillText(line, X, Y + n * lh); }
 
-function stageLights(R, acc) {
-  const cones = [];
-  for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.4, 16, 1, true), new THREE.MeshBasicMaterial({ color: [acc, '#4cc9f0', '#ffd166', acc][k], transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); c.position.set(-4.5 + k * 3, RH - 2.7, -RD / 2 + 2.4); R.add(c); cones.push(c); }
+export function stageLights(R, acc, o = {}) {
+  const cones = []; const top = o.top ?? RH, z0 = o.z ?? -RD / 2 + 2.4, n = o.n ?? 4, sp = o.sp ?? 3, len = o.len ?? 5.4;
+  for (let k = 0; k < n; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(len * 0.2, len, 16, 1, true), new THREE.MeshBasicMaterial({ color: [acc, '#4cc9f0', '#ffd166', acc][k % 4], transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); c.position.set(-(n - 1) * sp / 2 + k * sp, top - len / 2, z0); R.add(c); cones.push(c); }
   W.updaters.push((dt, t) => cones.forEach((c, k) => { c.rotation.z = Math.sin(t * 0.9 + k) * 0.35; c.rotation.x = Math.cos(t * 0.7 + k) * 0.2; }));
 }
 /* sahnedeki grup: şarkı çalarken çalar, çalmazken bekler */
 export const BAND = { members: [], playing: false };
-function band(R, style) {
-  BAND.members = [];
-  const lineup = { garage: ['dj', 'mic'], club: ['dj'], courtyard: ['saz', 'drum', 'mic'], rockbar: ['guitar', 'bass', 'drums', 'mic'], cellar: ['guitar', 'bass', 'drums'], cafe: ['guitar', 'mic'], lounge: ['piano', 'bass', 'sax'] }[style];
+export function band(R, style, o = {}) {
+  BAND.members = []; const Z0 = o.z0 ?? -RD / 2, SP = o.sp ?? 3.6, Y = o.y ?? 0.6;
+  const lineup = { garage: ['dj', 'mic'], club: ['dj'], courtyard: ['saz', 'drum', 'mic'], rockbar: ['guitar', 'bass', 'drums', 'mic'], cellar: ['guitar', 'bass', 'drums'], cafe: ['guitar', 'mic'], lounge: ['piano', 'bass', 'sax'], arena: ['guitar', 'bass', 'drums', 'mic', 'piano'], concert: ['saz', 'guitar', 'drums', 'mic'] }[style];
   lineup.forEach((inst, k) => {
-    const x = lineup.length === 1 ? 0 : -3.6 + (k * 7.2) / (lineup.length - 1); const z = -RD / 2 + (inst === 'drums' || inst === 'dj' ? 1.4 : 2.6);
+    const x = lineup.length === 1 ? 0 : -SP + (k * 2 * SP) / (lineup.length - 1); const z = Z0 + (inst === 'drums' || inst === 'dj' ? 1.4 : 2.6);
     const p = makeAvatar({ hair: ['long', 'curly', 'short', 'mohawk'][k % 4], hairColor: ['#1b1b1b', '#6b4423', '#c0392b', '#d9b26a'][k % 4], top: ['jacket', 'tee', 'hoodie', 'shirt'][k % 4], topColor: ['#111111', '#e63946', '#1d3557', '#f4a261'][k % 4], beard: k % 2 ? 'full' : 'none' });
-    p.position.set(x, 0.6, z); R.add(p); const ins = instrument(R, inst, x, z); BAND.members.push({ p, inst, ins });
+    p.position.set(x, Y, z); R.add(p); const ins = instrument(R, inst, x, z, Y); BAND.members.push({ p, inst, ins });
   });
   W.updaters.push((dt, t) => BAND.members.forEach((m, k) => {
     animate(m.p, BAND.playing && m.inst === 'mic' ? 'talk' : 'idle', t + k);
@@ -79,8 +81,8 @@ function band(R, style) {
     if (m.inst === 'mic') { u.armR.rotation.x = -1.7; }
   }));
 }
-function instrument(R, kind, x, z) {
-  const g = group(R, x, 0.6, z);
+function instrument(R, kind, x, z, y = 0.6) {
+  const g = group(R, x, y, z);
   if (kind === 'guitar' || kind === 'bass' || kind === 'saz') { const c = kind === 'saz' ? '#a0522d' : kind === 'bass' ? '#1d3557' : '#e63946'; const body = kind === 'saz' ? new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat(c)) : new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.08), mat(c)); body.position.set(0.05, 1.05, 0.25); body.rotation.z = 0.6; g.add(body); const neck = box(g, 0.06, kind === 'saz' ? 1.1 : 0.8, 0.05, '#3a2414', -0.3, 1.35, 0.25); neck.rotation.z = 1.6; }
   if (kind === 'drums' || kind === 'drum') { cyl(g, 0.35, 0.35, 0.5, '#e63946', 0, 0.25, 0.6, 16); for (const s of [-1, 1]) { cyl(g, 0.22, 0.22, 0.25, '#f1faee', s * 0.55, 0.65, 0.5, 14); cyl(g, 0.3, 0.3, 0.02, '#c9a227', s * 0.75, 1.15, 0.3, 14); } }
   if (kind === 'dj') { box(g, 2.2, 1, 0.8, '#111', 0, 0.5, 0.7); for (const s of [-1, 1]) cyl(g, 0.3, 0.3, 0.04, '#333', s * 0.55, 1.03, 0.7, 20); box(g, 2.3, 0.06, 0.06, '#ff3df2', 0, 0.2, 1.11, { emissive: '#ff3df2', ei: 2 }); }
@@ -103,7 +105,7 @@ function poster(R, x, y, z, ry, c) { const m = box(R, 1.2, 1.6, 0.03, c, x, y, z
 const DECOR = {
   garage(R, acc) { danceFloor(R, acc); for (const x of [-9, 9]) for (let k = 0; k < 3; k++) poster(R, x * 1.28, 2.6, -4 + k * 4, x < 0 ? Math.PI / 2 : -Math.PI / 2, ['#ff3d6e', '#3de0ff', acc][k]); for (const x of [-8, 8]) sofa(R, x, 3, '#3a3a40'); crate(R, -9, 7); box(R, 1, 1.8, 0.8, '#111', 9.5, 0.9, 7, { emissive: '#3de0ff', ei: 0.2 }); glow(R, '#3de0ff', 2, 9.5, 1.4, 7.5); W.solid(9, 10, 6.6, 7.4); },
   club(R, acc) { danceFloor(R, acc); const ball = sph(R, 0.5, '#ddd', 0, RH - 1, -2, { metal: 1, rough: 0.15 }); W.updaters.push((dt) => { ball.rotation.y += dt; }); bar(R, 7, 5.5, 6, acc); for (const x of [5, 6.5, 8, 9.5]) stool(R, x, 6.6, '#ff3df2'); for (const x of [-8.5, -5.5]) sofa(R, x, 5.5, '#2b1a3a'); crate(R, -9.5, 1); },
-  courtyard(R, acc) { floor(R, 8, 5, patternTex('rug', '#9e2a2b', '#e09f3e', 1), 0, 2.5); for (let i = 0; i < 6; i++) { const x = -3.5 + i * 1.4; box(R, 0.9, 0.18, 0.9, ['#9e2a2b', '#335c67', '#e09f3e'][i % 3], x, 0.09, 3.4); W.seat(x, 3.4, FACE_STAGE, -0.32); } box(R, 1.2, 0.9, 0.7, '#6b3a1e', -9.5, 0.45, 6); cyl(R, 0.18, 0.2, 0.4, '#c0c0c0', -9.5, 1.1, 6, 10); W.solid(-10.1, -8.9, 5.65, 6.35); W.inter({ x: -9.5, z: 7, r: 1.6, icon: '🍵', label: 'Çay iç', act: 'drink' }); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const l = box(R, 0.3, 0.45, 0.3, '#b5482a', s * 11.5, 3.4, -5 + k * 5, { emissive: '#ff8c42', ei: 1.2 }); void l; glow(R, '#ffae5c', 1.5, s * 11.4, 3.4, -5 + k * 5); } crate(R, 9, 6, 'Plaklardan seç'); for (const x of [-7, 7]) plant(R, x, 7.5); },
+  courtyard(R, acc) { floor(R, 8, 5, patternTex('rug', '#9e2a2b', '#e09f3e', 1), 0, 2.5, 1); for (let i = 0; i < 6; i++) { const x = -3.5 + i * 1.4; box(R, 0.9, 0.18, 0.9, ['#9e2a2b', '#335c67', '#e09f3e'][i % 3], x, 0.09, 3.4); W.seat(x, 3.4, FACE_STAGE, -0.32); } box(R, 1.2, 0.9, 0.7, '#6b3a1e', -9.5, 0.45, 6); cyl(R, 0.18, 0.2, 0.4, '#c0c0c0', -9.5, 1.1, 6, 10); W.solid(-10.1, -8.9, 5.65, 6.35); W.inter({ x: -9.5, z: 7, r: 1.6, icon: '🍵', label: 'Çay iç', act: 'drink' }); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const l = box(R, 0.3, 0.45, 0.3, '#b5482a', s * 11.5, 3.4, -5 + k * 5, { emissive: '#ff8c42', ei: 1.2 }); void l; glow(R, '#ffae5c', 1.5, s * 11.4, 3.4, -5 + k * 5); } crate(R, 9, 6, 'Plaklardan seç'); for (const x of [-7, 7]) plant(R, x, 7.5); },
   rockbar(R, acc) { danceFloor(R, acc); bar(R, -7, 5.5, 6, acc); for (const x of [-9.5, -8, -6.5, -5]) stool(R, x, 6.6, '#111'); jukebox(R, 9.6, 6.5, acc); box(R, 2.4, 0.8, 1.3, '#1b4332', 7, 0.8, 2); box(R, 2.5, 0.1, 1.4, '#3a2414', 7, 1.2, 2); W.solid(5.8, 8.2, 1.35, 2.65); for (let k = 0; k < 4; k++) poster(R, -11.8, 2.8, -6 + k * 2, Math.PI / 2, ['#ffd23f', '#e63946', '#4cc9f0', '#f1faee'][k]); },
   cellar(R, acc) { danceFloor(R, acc); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const z = -6 + k * 4; cyl(R, 0.05, 0.08, 0.5, '#333', s * 11.7, 2.6, z, 6); sph(R, 0.1, '#ff9a3c', s * 11.7, 2.95, z, { emissive: '#ff7b2e', ei: 3 }); glow(R, '#ff7b2e', 1.8, s * 11.6, 3.05, z); } bar(R, 7, 6, 5, acc); for (const x of [5.5, 7, 8.5]) stool(R, x, 7.1, '#222'); for (const x of [-8.5]) sofa(R, x, 5.5, '#2a1a2e'); crate(R, -9.8, 1.5); },
   cafe(R, acc) { for (let k = 0; k < 5; k++) box(R, 0.4, 2.6, 1.4, '#6b4f3a', -11.6, 1.3, -6 + k * 3); for (let k = 0; k < 40; k++) box(R, 0.05, 0.32, 0.32, ['#111', '#e63946', '#1d3557', '#ffd166', '#2a9d8f'][k % 5], -11.3, 0.5 + (k % 4) * 0.6, -6.5 + Math.floor(k / 4) * 1.4, { noShadow: true }); W.solid(-12, -11.3, -7, 7); crate(R, -9.5, 3); crate(R, -9.5, -1.5, 'Plakları karıştır');
@@ -112,16 +114,32 @@ const DECOR = {
   lounge(R, acc) { for (const [x, z] of [[-6, 1], [-2, 4], [2, 4], [6, 1], [-6, 6], [6, 6]]) { cyl(R, 0.5, 0.5, 0.05, '#3a2414', x, 0.75, z, 16); cyl(R, 0.06, 0.06, 0.75, '#c9a227', x, 0.37, z, 6); sph(R, 0.06, '#fff', x, 0.86, z, { emissive: '#ffb86b', ei: 2.5 }); glow(R, '#ffb86b', 0.8, x, 0.95, z); W.solid(x - 0.45, x + 0.45, z - 0.45, z + 0.45); W.seat(x, z + 0.9, FACE_STAGE, 0.1); } for (const s of [-1, 1]) for (let k = 0; k < 3; k++) box(R, 0.15, 3, 0.6, '#c9a227', s * 11.8, 2.5, -5 + k * 5, { metal: 0.6, rough: 0.35 }); bar(R, 8.5, 7.6, 4, acc); jukebox(R, -10, 7, acc); },
 };
 
+/* ---------- TV: ekranda o alanda açık olan video yazar ---------- */
+export const TVS = [];
+export function tvSet(R, x, y, z, ry, w, h) {
+  const g = group(R, x, y, z); g.rotation.y = ry; box(g, w + 0.2, h + 0.2, 0.12, '#0a0a0c', 0, 0, 0, { rough: 0.4 });
+  const c = document.createElement('canvas'); c.width = 512; c.height = 288; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); m.position.z = 0.07; g.add(m);
+  const tv = { c, tex }; TVS.push(tv); drawTV(tv, null); return tv;
+}
+export function drawTV(tv, v) {
+  const x = tv.c.getContext('2d'); const g = x.createLinearGradient(0, 0, 512, 288); g.addColorStop(0, v ? '#2a0d0d' : '#10131c'); g.addColorStop(1, v ? '#120606' : '#1b1430'); x.fillStyle = g; x.fillRect(0, 0, 512, 288);
+  x.textAlign = 'center'; x.fillStyle = v ? '#ff4d4d' : '#ffffff55'; x.beginPath(); x.roundRect(216, 64, 80, 56, 14); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(246, 78); x.lineTo(246, 106); x.lineTo(270, 92); x.fill();
+  x.font = '800 26px Nunito, sans-serif'; x.fillStyle = '#fff'; x.fillText(v ? (v.t.length > 34 ? v.t.slice(0, 33) + '…' : v.t) : 'YouTube · Araştır · Uygulamalar', 256, 170);
+  x.font = '700 20px Nunito, sans-serif'; x.fillStyle = '#ffd166'; x.fillText(v ? '▶ ' + v.byName + ' izliyor' : 'Açmak için yanına gel', 256, 210); tv.tex.needsUpdate = true;
+}
+
 /* ---------- ev: salon, kanepe, TV ---------- */
 export function buildHome() {
+  TVS.length = 0;
   W.reset('home'); const R = W.root; const w = 16, d = 12;
   W.bounds = { x1: -w / 2, x2: w / 2, z1: -d / 2, z2: d / 2 }; W.camBounds = { x1: -w / 2 + 0.4, x2: w / 2 - 0.4, z1: -d / 2 + 0.4, z2: d / 2 - 0.4, y2: 4.4 };
   floor(R, w, d, patternTex('wood', '#a47148', '#8b5e3c', 4));
-  floor(R, 6, 4, patternTex('rug', '#e9c46a', '#2a9d8f', 1), 0, 0.5);
+  floor(R, 6, 4, patternTex('rug', '#e9c46a', '#2a9d8f', 1), 0, 0.5, 1);
   const wm = mat('#f1e3c6'); for (const [a, b, x, z] of [[w, 0.3, 0, -d / 2], [w, 0.3, 0, d / 2], [0.3, d, -w / 2, 0], [0.3, d, w / 2, 0]]) W.wall(box(R, a, 4.8, b, '#f1e3c6', x, 2.4, z, { material: wm }));
   box(R, w, 0.2, d, '#e8d5b0', 0, 4.8, 0, { noShadow: true });
-  box(R, 7.4, 4.2, 0.1, '#050505', 0, 2.4, -d / 2 + 0.2); box(R, 4, 0.5, 0.6, '#3a2a1e', 0, 0.25, -d / 2 + 0.6); W.solid(-2, 2, -d / 2, -d / 2 + 0.9);
-  W.inter({ x: 0, z: -2.5, r: 2.2, icon: '📺', label: 'TV (yakında YouTube)', act: 'tv' });
+  tvSet(R, 0, 2.4, -d / 2 + 0.2, 0, 7, 3.9); box(R, 4, 0.5, 0.6, '#3a2a1e', 0, 0.25, -d / 2 + 0.6); W.solid(-2, 2, -d / 2, -d / 2 + 0.9);
+  W.inter({ x: 0, z: -2.5, r: 2.2, icon: '📺', label: 'TV: YouTube, araştır', act: 'tv' });
   sofa(R, 0, 2.6, '#2a9d8f'); plant(R, -6.8, -4.8); plant(R, 6.8, -4.8);
   for (const s of [-1, 1]) { cyl(R, 0.15, 0.25, 1.6, '#333', s * 4, 0.8, 3.2, 8); sph(R, 0.3, '#fff1c1', s * 4, 1.75, 3.2, { emissive: '#ffd9a0', ei: 1.5 }); glow(R, '#ffd9a0', 2, s * 4, 1.75, 3.2); }
   crate(R, -6, 3, 'Plaklarımdan çal');

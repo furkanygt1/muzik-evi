@@ -19,7 +19,7 @@ export function setupSky() {
 }
 export function lightFor(area, p) {
   // iç mekânda daha loş ve sıcak; gölge kamerası oyuncuyu izler
-  const inside = area !== 'street'; sky.visible = !inside; scene.background = inside ? (scene.background?.isColor ? scene.background.set(area === 'lobby' ? '#1b1430' : '#120d18') : new THREE.Color('#120d18')) : null; hemi.intensity = inside ? 0.75 : 1.1; sun.intensity = inside ? 0.9 : 1.6;
+  const inside = !['street', 'arena', 'concert', 'cinema'].includes(area); sky.visible = !inside; scene.background = inside ? (scene.background?.isColor ? scene.background.set(area === 'lobby' ? '#1b1430' : '#120d18') : new THREE.Color('#120d18')) : null; hemi.intensity = inside ? 0.75 : 1.1; sun.intensity = inside ? 0.9 : 1.6;
   scene.fog.near = inside ? 30 : 40; scene.fog.far = inside ? 90 : 150; scene.fog.color.set(inside ? '#1a1220' : '#6b3d5e');
   sun.position.set(p.x - 18, 34, p.z + 22); sun.target.position.set(p.x, 0, p.z); sun.target.updateMatrixWorld();
 }
@@ -29,12 +29,16 @@ const X0 = -60, DX = 20; export const doorX = (i) => X0 + i * DX;
 export function buildStreet() {
   W.reset('street'); const R = W.root;
   W.bounds = { x1: -74, x2: 74, z1: -3.4, z2: 13.2 }; W.camBounds = { x1: -76, x2: 76, z1: -3.2, z2: 24, y2: 14 };
-  floor(R, 160, 18, patternTex('cobble', '#6e5a4e', '#5d4a40', 40), 0, 4.5);
+  floor(R, 160, 18, patternTex('cobble', '#6e5a4e', '#5d4a40', 40), 0, 4.5, 1);
   floor(R, 160, 30, patternTex('tile', '#3b3240', '#342c39', 20), 0, -19);
   box(R, 160, 0.18, 1.6, '#8c7b70', 0, 0.09, -3.4); box(R, 160, 0.18, 1.6, '#8c7b70', 0, 0.09, 13);
   BUILDINGS.forEach((b, i) => facade(R, b, doorX(i)));
   homeFacade(R, -40);
   park(R, 2, 16);
+  // sokağın batı ucunda Arena, doğu ucunda açık hava konseri, güneyde açık hava sineması
+  gate(R, -73.4, 5, Math.PI / 2, 'ARENA STADYUMU', '#4cc9f0', 'arena', 'Arena Stadyumu\'na git', '🏟️');
+  gate(R, 73.4, 5, -Math.PI / 2, 'AÇIK HAVA KONSERİ', '#ff8a5c', 'concert', 'Açık hava konserine git', '🎪');
+  gate(R, 40, 13.6, Math.PI, 'AÇIK HAVA SİNEMASI', '#ffd166', 'cinema', 'Açık hava sinemasına git', '🎬');
   // sokak lambaları, ampul dizileri, ağaçlar, banklar, saksılar
   const bulbs = []; for (let x = -70; x <= 70; x += 10) catenary(bulbs, x, -4.2, 6.4, x + (x % 20 ? 4 : -4), 13.6, 6.2);
   instancedBulbs(R, bulbs);
@@ -79,7 +83,7 @@ function homeFacade(R, x) {
   W.solid(x - 6, x + 6, 14, 22.5); W.inter({ x, z: 12.9, r: 2, icon: '🏠', label: 'Evine gir', act: 'enter', area: 'home' });
 }
 function park(R, x, z) {
-  const grass = floor(R, 30, 12, patternTex('tile', '#3f7a3a', '#3a7236', 8), x, z + 2); void grass; W.solid(x - 15, x + 15, z - 3.6, z + 8);
+  const grass = floor(R, 30, 12, patternTex('tile', '#3f7a3a', '#3a7236', 8), x, z + 2, 2); void grass; W.solid(x - 15, x + 15, z - 3.6, z + 8);
   cyl(R, 2, 2.2, 0.6, '#b8b0a0', x, 0.3, z + 1, 20); cyl(R, 1.8, 1.8, 0.05, '#4cc9f0', x, 0.58, z + 1, 20, { emissive: '#4cc9f0', ei: 0.3 }); cyl(R, 0.25, 0.35, 1.6, '#b8b0a0', x, 1, z + 1, 10);
   for (const dx of [-10, -6, 6, 10]) tree(R, x + dx, z + 2);
 }
@@ -96,3 +100,11 @@ function cafeTable(R, x, z) { cyl(R, 0.5, 0.5, 0.05, '#ddd', x, 0.75, z, 14); cy
 function lantern(g, x, y, z) { box(g, 0.3, 0.45, 0.3, '#b5482a', x, y, z, { emissive: '#ff8c42', ei: 1.2 }); glow(g, '#ffae5c', 1.6, x, y, z + 0.1); }
 function bike(g, x, z) { for (const s of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 6, 18), mat('#222')); w.position.set(x + s, 0.34, z); g.add(w); } box(g, 1, 0.04, 0.04, '#2a9d8f', x, 0.6, z); }
 function cat(R, x, z) { const g = group(R, x, 0, z); box(g, 0.4, 0.22, 0.2, '#e09f3e', 0, 0.2, 0); sph(g, 0.12, '#e09f3e', 0.24, 0.32, 0); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.08, 4), mat('#e09f3e')); e.position.set(0.26, 0.45, s * 0.06); g.add(e); } W.updaters.push((dt, t) => { g.rotation.y = Math.sin(t * 0.3 + x) * 0.6; }); }
+
+function gate(R, x, z, ry, title, c, area, label, icon) {
+  const g = group(R, x, 0, z); g.rotation.y = ry;
+  for (const s of [-1, 1]) { box(g, 0.7, 6, 0.7, '#2b2430', s * 3.6, 3, 0); sph(g, 0.3, c, s * 3.6, 6.3, 0, { emissive: c, ei: 2, noShadow: true }); glow(g, c, 2.4, s * 3.6, 6.3, 0.2); }
+  box(g, 8, 1.6, 0.4, '#1b1622', 0, 5.4, 0); signMesh(g, title, '', '#1b1622', c, 7.4, 0, 5.4, 0.22);
+  for (let k = 0; k < 14; k++) sph(g, 0.07, '#fff1c1', -3.4 + k * 0.52, 4.45, 0.24, { emissive: '#ffd27a', ei: 3, noShadow: true });
+  const ax = Math.sin(ry), az = Math.cos(ry); W.inter({ x: x + ax * 1.8, z: z + az * 1.8, r: 2.4, icon, label, act: 'enter', area });
+}

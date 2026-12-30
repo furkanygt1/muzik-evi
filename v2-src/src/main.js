@@ -11,7 +11,10 @@ import { SP } from './services/spotify.js';
 import { LIB } from './services/library.js';
 import { NET } from './services/online.js';
 import { MUSIC } from './services/music.js';
-import { BUILDINGS } from './data/genres.js';
+import { BUILDINGS, VENUES } from './data/genres.js';
+import { buildArena, buildConcert, buildCinema, GATES } from './world/venues.js';
+import { TV } from './services/tv.js';
+import { svg, AREA_ICON } from './data/icons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,7 +31,7 @@ function homeScene() {
   W.reset('lobby'); W.bounds = { x1: -5, x2: 5, z1: -5, z2: 5 };
   box(W.root, 3.2, 0.3, 3.2, '#3a2c55', 0, 0.15, 0); cyl(W.root, 1.5, 1.5, 0.04, '#ff8a5c', 0, 0.32, 0, 40, { emissive: '#ff8a5c', ei: 0.6 });
   glow(W.root, '#ff8a5c', 7, 0, 1.4, -1.5); refreshPreview();
-  camera.position.set(0, 1.9, isMobile ? 4.4 : 3.8); camera.lookAt(0, isMobile ? 0.25 : 0.7, 0); lightFor('lobby', { x: 0, z: 0 });
+  const L = innerWidth > innerHeight * 1.2; camera.position.set(L ? 1.5 : 0, L ? 1.3 : 1.9, isMobile ? 4.4 : 3.8); camera.lookAt(L ? 1.5 : 0, L ? 0.9 : isMobile ? 0.25 : 0.7, 0); lightFor('lobby', { x: 0, z: 0 });
 }
 function refreshPreview() { if (preview) W.root.remove(preview); preview = makeAvatar(PROFILE.look); preview.position.set(0, 0.32, 0); W.root.add(preview); }
 const TABS = [['body', 'Vücut'], ['skin', 'Ten'], ['hair', 'Saç'], ['hairColor', 'Saç rengi'], ['beard', 'Sakal'], ['top', 'Üst'], ['topColor', 'Üst rengi'], ['pants', 'Alt'], ['shoes', 'Ayakkabı'], ['hat', 'Şapka'], ['glasses', 'Gözlük']];
@@ -61,20 +64,24 @@ async function syncLibrary() {
 function enterWorld() {
   MODE = 'world'; $('home').classList.add('hidden'); $('hud').classList.remove('hidden');
   PLAYER.obj = makeAvatar(PROFILE.look); scene.add(PLAYER.obj);
-  const last = LS('ms.place'); goArea(last?.area && (last.area === 'street' || last.area === 'home' || BUILDINGS.some((b) => b.id === last.area)) ? last.area : 'street', last);
+  const last = LS('ms.place'); goArea(last?.area && (last.area === 'street' || last.area === 'home' || GATES[last.area] || BUILDINGS.some((b) => b.id === last.area)) ? last.area : 'street', last);
   NET.join({ name: PROFILE.name, look: PROFILE.look, area: W.area }).catch(() => { });
   SP.initWebPlayer().catch(() => { });
 }
 function goArea(area, at) {
   const from = W.area; MUSIC.leave(); PLAYER.sitting = null;
-  if (area === 'street') { buildStreet(); const i = BUILDINGS.findIndex((b) => b.id === from); const x = i >= 0 ? doorX(i) : from === 'home' ? -40 : 0; const z = i >= 0 ? -1.6 : from === 'home' ? 11 : 4; PLAYER.place(at?.x ?? x, at?.z ?? z, at ? at.ry : from === 'home' ? Math.PI : 0); }
+  if (TV.open_) TV.close();
+  if (area === 'street') { buildStreet(); const i = BUILDINGS.findIndex((b) => b.id === from); const G = GATES[from]; const x = G ? G.x : i >= 0 ? doorX(i) : from === 'home' ? -40 : 0; const z = G ? G.z : i >= 0 ? -1.6 : from === 'home' ? 11 : 4; PLAYER.place(at?.x ?? x, at?.z ?? z, at ? at.ry : G ? G.ry : from === 'home' ? Math.PI : 0); }
+  else if (GATES[area]) { ({ arena: buildArena, concert: buildConcert, cinema: buildCinema })[area](); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
   else if (area === 'home') { buildHome(); PLAYER.place(W.spawn.x, W.spawn.z, W.spawn.ry); }
   else { buildInterior(area); spawnNPCs(area); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
-  W.collectBlockers(); PLAYER.dist = area === 'street' ? 6.5 : area === 'home' ? 4.6 : 5.2; PLAYER.pitch = area === 'street' ? 0.32 : 0.5;
-  const b = BUILDINGS.find((x) => x.id === area); $('where').textContent = b ? b.icon + ' ' + b.name : area === 'home' ? '🏠 Evin' : '🌆 Müzik Sokağı';
+  W.collectBlockers(); PLAYER.dist = GATES[area] ? 9 : area === 'street' ? 6.5 : area === 'home' ? 4.6 : 5.2; PLAYER.pitch = area === 'cinema' ? 0.22 : GATES[area] ? 0.46 : area === 'street' ? 0.32 : 0.5;
+  $('where').innerHTML = svg(AREA_ICON[area] || 'map', 18, 2) + '<span>' + esc(areaName(area)) + '</span>';
   peerAvatars.forEach((a) => scene.remove(a)); peerAvatars.clear();
-  NET.updateProfile({ area }).catch(() => { }); MUSIC.enter(area); LS('ms.place', { area });
+  NET.updateProfile({ area }).catch(() => { }); MUSIC.enter(area); TV.enterArea(area); LS('ms.place', { area });
 }
+function areaName(a) { return (BUILDINGS.find((b) => b.id === a) || VENUES.find((v) => v.id === a))?.name || (a === 'home' ? 'Evin' : 'Müzik Sokağı'); }
+function tvTitle() { return W.area === 'cinema' ? '🎬 Açık Hava Sineması' : W.area === 'home' ? '📺 Evindeki TV' : '📺 ' + areaName(W.area) + ' TV'; }
 function interact(it) {
   if (it.act === 'enter') goArea(it.area);
   else if (it.act === 'exit') goArea('street');
@@ -83,7 +90,7 @@ function interact(it) {
   else if (it.act === 'pick') openPanel('music');
   else if (it.act === 'drink') { toast(['🥤 Buz gibi limonata, afiyet olsun', '🍵 Çay geldi, ince belli bardakta', '☕ Kahven hazır'][Math.floor(Math.random() * 3)]); }
   else if (it.act === 'npc') openChat(it.npc);
-  else if (it.act === 'tv') toast('📺 YouTube TV bir sonraki güncellemede geliyor');
+  else if (it.act === 'tv') TV.open(tvTitle());
 }
 $('act').onclick = () => { const it = W.nearest(PLAYER.obj.position); if (it) interact(it); };
 
@@ -113,6 +120,7 @@ function renderNow() {
   $('nowTitle').textContent = c ? c.track.n + ' — ' + c.track.a : b ? (SP.on ? (LIB.tracks.length ? 'Bu odaya uygun şarkın yok' : 'Şarkıların yükleniyor…') : 'Spotify bağlı değil') : 'Sokakta';
   $('nowBy').textContent = c ? '♪ ' + MUSIC.label() : b ? '' : 'Bir mekâna gir, müzik başlasın';
   $('nowImg').src = c ? c.track.img : ''; $('nowImg').style.visibility = c ? 'visible' : 'hidden';
+  const pp = $('nowPP'); pp.classList.toggle('hidden', !SP.on); pp.innerHTML = svg(MUSIC.paused ? 'play' : 'pause', 22, 2.4); pp.setAttribute('aria-label', MUSIC.paused ? 'Müziği devam ettir' : 'Müziği durdur'); $('now').classList.toggle('paused', MUSIC.paused);
   const bn = $('banner');
   if (MUSIC.needApp && SP.on) { bn.innerHTML = `<span>🎧 Şarkıyı duymak için Spotify'ı bir kez aç, sonra buraya dön.</span><button class="btn pri" type="button" id="bnGo">Aç</button>`; bn.classList.remove('hidden'); $('bnGo').onclick = () => SP.openApp('spotify:track:' + MUSIC.needApp.track.id); }
   else if (MUSIC.premium) { bn.innerHTML = '<span>Tam şarkı çalmak için Spotify Premium gerekiyor.</span>'; bn.classList.remove('hidden'); }
@@ -120,6 +128,8 @@ function renderNow() {
   else bn.classList.add('hidden');
 }
 $('now').onclick = () => openPanel('music');
+$('nowPP').onclick = () => togglePause();
+function togglePause() { if (MUSIC.paused) { MUSIC.resume(); toast('▶ Müzik devam ediyor'); } else { MUSIC.pause(); toast('⏸ Müzik durdu'); } if (panel === 'music') setTimeout(renderMusic, 50); }
 
 /* ================= PANELLER: harita, müzik, kişiler, sohbet ================= */
 let panel = null;
@@ -128,30 +138,34 @@ $('sClose').onclick = () => closePanel();
 function closePanel() { panel = null; $('sheet').classList.add('hidden'); }
 function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat })[p](); }
 function renderMap() {
-  $('sTitle').textContent = '🗺️ Harita';
-  // dikey şema: sokak yukarıdan aşağı akar; mekânlar solda sırayla, evin ve park sağda
-  const n = BUILDINGS.length, Y = (i) => 6 + (i * 88) / (n - 1);
-  const pins = BUILDINGS.map((b, i) => ({ icon: b.icon, name: b.name, c: b.color, l: 26, t: Y(i), area: b.id })).concat([{ icon: '🏠', name: 'Evin', c: '#f4a261', l: 78, t: Y(1), area: 'home' }, { icon: '⛲', name: 'Park', c: '#52b788', l: 78, t: Y(3), area: 'park' }]);
-  const idx = (x) => Math.max(0, Math.min(n - 1, (x + 60) / 20));
-  const posOf = (area, x) => { const i = BUILDINGS.findIndex((b) => b.id === area); if (i >= 0) return { l: 34, t: Y(i) }; if (area === 'home') return { l: 70, t: Y(1) }; if (area === 'street') return { l: 52, t: 6 + idx(x) * (88 / (n - 1)) }; return null; };
+  $('sTitle').innerHTML = svg('map', 22, 2) + ' Harita';
+  // dikey şema: sokak yukarıdan (batı, Arena) aşağı (doğu, konser) akar; mekânlar solda, evin/park/sinema sağda
+  const n = BUILDINGS.length, T0 = 15, T1 = 83, Y = (i) => T0 + (i * (T1 - T0)) / (n - 1), YX = (x) => T0 + Math.max(-0.6, Math.min(n - 0.4, (x + 60) / 20)) * ((T1 - T0) / (n - 1));
+  const pins = [
+    ...BUILDINGS.map((b, i) => ({ area: b.id, name: b.name, c: b.color, l: 39, t: Y(i), side: 'l' })),
+    { area: 'arena', name: 'Arena Stadyumu', c: '#4cc9f0', l: 52, t: 5, side: 'r' }, { area: 'concert', name: 'Açık Hava Konseri', c: '#ff8a5c', l: 52, t: 95, side: 'r' },
+    { area: 'home', name: 'Evin', c: '#f4a261', l: 65, t: YX(-40), side: 'r' }, { area: 'park', name: 'Park', c: '#52b788', l: 65, t: YX(2), side: 'r' }, { area: 'cinema', name: 'Açık Hava Sineması', c: '#ffd166', l: 65, t: YX(40), side: 'r' },
+  ];
+  const posOf = (area, x) => { const p = pins.find((q) => q.area === area); if (p) return { l: p.l + 4, t: p.t - 2.6 }; if (area === 'street') return { l: 52, t: YX(x) }; return null; };
   const me = posOf(W.area, PLAYER.obj.position.x);
-  const people = [...NET.peers.values()].map((p) => ({ ...posOf(p.area, p.x), n: p.name })).filter((p) => p.t != null);
-  $('sBody').innerHTML = `<div class="mapbox" style="height:66vh"><div style="position:absolute;left:44%;width:16%;top:2%;bottom:2%;background:#6e5a4e;border-radius:12px;box-shadow:inset 0 0 0 3px #8c7b70"></div><div style="position:absolute;left:51.6%;width:0;top:4%;bottom:4%;border-left:3px dashed #ffd16688"></div>
-    ${pins.map((p) => `<button type="button" class="pin" data-a="${p.area}" style="left:${p.l}%;top:${p.t}%"><span style="background:${p.c}">${p.icon}</span><b>${esc(p.name)}</b></button>`).join('')}
-    ${people.map((p) => `<div class="dot" style="left:${p.l + 4}%;top:${p.t}%;background:#ffd166"></div>`).join('')}
-    ${me ? `<div class="dot" style="left:${me.l}%;top:${me.t}%;background:#1a73e8;width:20px;height:20px"></div>` : ''}</div>
-    <p style="color:var(--muted);font-weight:700;margin:10px 2px 0">Bir yere dokun, oraya git. 🔵 sensin, 🟡 diğer oyuncular.</p>`;
+  const people = [...NET.peers.values()].map((p) => posOf(p.area, p.x)).filter(Boolean);
+  $('sBody').innerHTML = `<div class="mapbox" style="height:68vh"><div class="map-street"></div>
+    ${pins.map((p) => `<button type="button" class="pin ${p.side} ${W.area === p.area ? 'here' : ''}" data-a="${p.area}" style="left:${p.l}%;top:${p.t}%;--c:${p.c}"><span>${svg(AREA_ICON[p.area], 26, 1.7)}</span><b>${esc(p.name)}</b></button>`).join('')}
+    ${people.map((p) => `<div class="dot" style="left:${p.l + 3}%;top:${p.t + 2}%;background:#ffd166"></div>`).join('')}
+    ${me ? `<div class="dot me" style="left:${me.l}%;top:${me.t}%"></div>` : ''}</div>
+    <p style="color:var(--muted);font-weight:700;margin:10px 2px 0">Bir yere dokun, oraya git. Mavi nokta sensin, sarılar diğer oyuncular.</p>`;
   $('sBody').querySelectorAll('.pin').forEach((b) => (b.onclick = () => { window.closePanel(); const a = b.dataset.a; if (a === 'park') { if (W.area !== 'street') goArea('street'); PLAYER.place(2, 11.5, Math.PI); } else goArea(a); }));
 }
 function renderMusic() {
-  const b = MUSIC.building(); $('sTitle').textContent = '🎵 ' + (b ? b.name : 'Müzik');
+  const b = MUSIC.building(); $('sTitle').innerHTML = svg('music', 22, 2) + ' ' + esc(b ? b.name : 'Müzik');
   const c = MUSIC.cur; let h = '';
   if (!SP.on) h += `<div class="sp-card off"><b>Spotify bağlı değil<small>Bağlayınca odalar senin şarkılarınla çalar.</small></b><button class="btn" type="button" id="mSp">Bağla</button></div>`;
-  if (c) h += `<div class="row"><img src="${esc(c.track.img)}" alt=""><span class="grow"><b>${esc(c.track.n)}</b><small>${esc(c.track.a)} · ♪ ${esc(MUSIC.label())}</small></span><button class="btn" type="button" id="mNext">⏭</button></div>`;
-  if (!b) h += '<p style="color:var(--muted);font-weight:700">Sokakta oda müziği yok. Bir mekâna gir: odaya ilk giren kendi listesinden çalar, sonra gelenler aynı şarkıyı dinler.</p>';
+  if (c) h += `<div class="row"><img src="${esc(c.track.img)}" alt=""><span class="grow"><b>${esc(c.track.n)}</b><small>${esc(c.track.a)} · ♪ ${esc(MUSIC.label())}</small></span><button class="btn" type="button" id="mNext" aria-label="Sonraki şarkı">⏭</button></div>`;
+  if (SP.on) h += `<button class="btn big-pp ${MUSIC.paused ? 'pri' : ''}" type="button" id="mPP">${svg(MUSIC.paused ? 'play' : 'pause', 22, 2.4)} ${MUSIC.paused ? 'Müziği devam ettir' : 'Müziği durdur'}</button>`;
+  if (!b) h += '<p style="color:var(--muted);font-weight:700">Burada oda müziği yok. Bir mekâna gir: odaya ilk giren kendi listesinden çalar, sonra gelenler aynı şarkıyı dinler.</p>';
   else { const list = LIB.forGenres(b.genres); h += `<input class="search" id="mQ" placeholder="Listende ara (${list.length} şarkı bu odaya uygun)" />` + `<div id="mList"></div>`; }
   $('sBody').innerHTML = h;
-  $('mSp') && ($('mSp').onclick = () => SP.login()); $('mNext') && ($('mNext').onclick = () => { MUSIC.next(); renderMusic(); });
+  $('mSp') && ($('mSp').onclick = () => SP.login()); $('mPP') && ($('mPP').onclick = () => togglePause()); $('mNext') && ($('mNext').onclick = () => { MUSIC.next(); renderMusic(); });
   if (b) { const draw = (q) => { const list = LIB.forGenres(b.genres).filter((t) => !q || (t.n + ' ' + t.a).toLocaleLowerCase('tr').includes(q)).slice(0, 80); $('mList').innerHTML = list.map((t) => `<button class="row" type="button" data-id="${t.id}"><img src="${esc(t.img)}" alt="" loading="lazy"><span class="grow"><b>${esc(t.n)}</b><small>${esc(t.a)}</small></span></button>`).join('') || '<p style="color:var(--muted)">Bu odaya uygun şarkın yok.</p>'; };
     draw(''); $('mQ').oninput = (e) => draw(e.target.value.toLocaleLowerCase('tr').trim());
     $('mList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (!r) return; const t = LIB.tracks.find((x) => x.id === r.dataset.id); MUSIC.playMine(t); closePanel(); toast('🎵 Senin listenden: ' + t.n); }; }
@@ -192,7 +206,7 @@ function frame() {
     if (it && !(it.act === 'sit' && PLAYER.sitting)) { a.classList.remove('hidden'); $('actIcon').textContent = it.icon; $('actLabel').textContent = it.label; } else a.classList.add('hidden');
     NET.tick(dt, { area: W.area, x: PLAYER.obj.position.x, z: PLAYER.obj.position.z, r: PLAYER.obj.rotation.y, an: PLAYER.an });
     updatePeers(dt, t);
-    BAND.playing = !!(MUSIC.cur && (!SP.on || SP.state?.playing !== false));
+    BAND.playing = !!(MUSIC.cur && !MUSIC.paused && (!SP.on || SP.state?.playing !== false));
     scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreen(t, MUSIC.cur?.track, MUSIC.label(), BAND.playing); }
     pollT -= dt; if (pollT < 0) { pollT = 5; SP.poll(); }
     if (INPUT.tap) INPUT.tap = null;
@@ -201,11 +215,26 @@ function frame() {
 }
 
 /* ================= BAŞLANGIÇ ================= */
+/* açılış ekranı: dokununca (mümkünse) tam ekrana geçer */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+function goFull() { const d = document.documentElement; const f = d.requestFullscreen || d.webkitRequestFullscreen; if (f && !document.fullscreenElement) f.call(d, { navigationUI: 'hide' })?.catch?.(() => { }); }
+function splashReady() {
+  $('spBar').style.width = '100%'; $('spGo').textContent = 'Dokun, başla';
+  if (isIOS && !standalone) $('spTip').textContent = "Tam ekran için Safari'de Paylaş → Ana Ekrana Ekle, sonra simgeden aç.";
+  const go = () => { goFull(); $('splash').classList.add('out'); setTimeout(() => $('splash').remove(), 600); };
+  $('splash').onclick = go; $('splash').onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && go();
+}
+addEventListener('resize', () => { if (MODE === 'home') homeScene(); });
 (async () => {
+  $('spBar').style.width = '55%';
   homeScene(); renderHome(); frame();
+  document.fonts?.ready.then(() => setTimeout(splashReady, 500)) ?? setTimeout(splashReady, 800);
   if (await SP.handleRedirect().catch(() => false)) toast('🟢 Spotify bağlandı');
   renderSpotifyCard(); syncLibrary();
   SP.listeners.push(() => MODE === 'home' && renderSpotifyCard());
   initInput(renderer.domElement);
-  window.__MS = { W, PLAYER, MUSIC, NET, LIB, SP, goArea, enterWorld, openPanel, NPCS };
+  TV.init({ area: () => W.area, name: () => PROFILE.name || 'Biri', title: tvTitle });
+  document.querySelectorAll('.dock button').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', me: 'shirt' }[b.dataset.p], 26); });
+  window.__MS = { W, PLAYER, MUSIC, NET, LIB, SP, TV, goArea, enterWorld, openPanel, NPCS, interact };
 })();

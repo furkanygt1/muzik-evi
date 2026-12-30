@@ -37,3 +37,11 @@ export function classify(artist, spotifyGenres = []) {
   for (const [re, key] of RULES) if (re.test(g)) return key;
   return /[çğıöşüÇĞİÖŞÜ]/.test(artist || '') ? 'pop' : 'yabpop';
 }
+
+// Sokağın uçlarındaki açık hava mekânları. Arena ve konser tüm türlerden çalar; sinema video içindir.
+export const ALL_GENRES = Object.keys(GENRE_NAMES);
+export const VENUES = [
+  { id: 'arena', name: 'Arena Stadyumu', genres: ALL_GENRES, color: '#4cc9f0', icon: '🏟️' },
+  { id: 'concert', name: 'Açık Hava Konseri', genres: ALL_GENRES, color: '#ff8a5c', icon: '🎪' },
+  { id: 'cinema', name: 'Açık Hava Sineması', genres: null, color: '#ffd166', icon: '🎬' },
+];

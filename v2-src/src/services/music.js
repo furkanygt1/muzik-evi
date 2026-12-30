@@ -1,14 +1,14 @@
 import { SP } from './spotify.js';
 import { LIB } from './library.js';
 import { NET } from './online.js';
-import { BUILDINGS } from '../data/genres.js';
+import { BUILDINGS, VENUES } from '../data/genres.js';
 
 // Oda müziği: odaya ilk giren kendi listesinden çalar; sonra gelenler aynı şarkıyı aynı saniyeden dinler.
 // Kimin listesinden çaldığı hep görünür. Sahibi çıkarsa sıra odadaki bir sonraki kişiye geçer.
 export const MUSIC = {
-  area: null, cur: null, listeners: [], played: new Set(), endTimer: null, waitTimer: null, needApp: null,
+  area: null, cur: null, paused: false, listeners: [], played: new Set(), endTimer: null, waitTimer: null, needApp: null,
   on(f) { this.listeners.push(f); }, emit() { this.listeners.forEach((f) => f(this)); },
-  building() { return BUILDINGS.find((b) => b.id === this.area); },
+  building() { return BUILDINGS.find((b) => b.id === this.area) || VENUES.find((v) => v.id === this.area && v.genres); },
   label() { const c = this.cur; if (!c) return ''; return c.by === NET.id ? 'Senin listenden' : `${c.byName}'in listesinden`; },
 
   async enter(area) {
@@ -32,7 +32,7 @@ export const MUSIC = {
   async apply(m) {
     this.cur = m; this.emit(); clearTimeout(this.endTimer);
     const off = Math.max(0, Date.now() - m.at);
-    if (SP.on) { const r = await SP.play('spotify:track:' + m.track.id, off).catch(() => ({})); this.needApp = r.needApp ? m : null; this.premium = !!r.premium; this.emit(); }
+    if (SP.on && !this.paused) { const r = await SP.play('spotify:track:' + m.track.id, off).catch(() => ({})); this.needApp = r.needApp ? m : null; this.premium = !!r.premium; this.emit(); }
     // şarkı bitince: sahibi sırayı sürdürür; değilse sahibinin yenisini bekler, gelmezse devralır
     this.endTimer = setTimeout(() => {
       if (this.area !== m.area) return;
@@ -42,7 +42,10 @@ export const MUSIC = {
   },
   /* başkasından şarkı gelince (ya da sahibi değiştirince) */
   remote(m) { if (m.area !== this.area) return; if (!this.cur || this.cur.at !== m.at || this.cur.track.id !== m.track.id) this.follow(m); },
-  next() { this.startMine(); },
-  playMine(t) { this.startMine(t); },
+  next() { this.paused = false; this.startMine(); },
+  /* durdur / devam: oda müziği akmaya devam eder, sen sessize alırsın; devamda canlı yerden girersin */
+  async pause() { this.paused = true; this.emit(); if (SP.on) await SP.pause(); },
+  async resume() { this.paused = false; this.emit(); const m = this.cur; if (m && m.area === this.area && this.alive(m)) await this.apply(m); else if (this.building()) this.startMine(); else if (SP.on) await SP.resume(); },
+  playMine(t) { this.paused = false; this.startMine(t); },
 };
 NET.onEvent('music', (m) => MUSIC.remote(m));
