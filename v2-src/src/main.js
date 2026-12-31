@@ -6,7 +6,7 @@ import { PLAYER, lerpAngle } from './core/player.js';
 import { W } from './world/world.js';
 import { setupSky, buildStreet, lightFor, doorX } from './world/street.js';
 import { buildInterior, buildHome, drawScreen, BAND } from './world/interiors.js';
-import { spawnNPCs, npcSay, NPCS } from './world/npcs.js';
+import { spawnNPCs, npcSay, NPCS, npcTick, BOND, npcMet } from './world/npcs.js';
 import { SP } from './services/spotify.js';
 import { LIB } from './services/library.js';
 import { NET } from './services/online.js';
@@ -76,8 +76,8 @@ function goArea(area, at) {
   const from = W.area; MUSIC.leave(); PLAYER.sitting = null;
   if (MUSIC.autoHold && from !== 'lobby') { MUSIC.autoHold = false; MUSIC.paused = false; }
   if (TV.open_) TV.close();
-  if (area === 'street') { buildStreet(); const i = BUILDINGS.findIndex((b) => b.id === from); const G = GATES[from]; const x = G ? G.x : i >= 0 ? doorX(i) : from === 'home' ? -40 : 0; const z = G ? G.z : i >= 0 ? -1.6 : from === 'home' ? 11 : 4; PLAYER.place(at?.x ?? x, at?.z ?? z, at ? at.ry : G ? G.ry : from === 'home' ? Math.PI : 0); }
-  else if (GATES[area]) { ({ arena: buildArena, concert: buildConcert, cinema: buildCinema })[area](); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
+  if (area === 'street') { buildStreet(); spawnNPCs('street'); const i = BUILDINGS.findIndex((b) => b.id === from); const G = GATES[from]; const x = G ? G.x : i >= 0 ? doorX(i) : from === 'home' ? -40 : 0; const z = G ? G.z : i >= 0 ? -1.6 : from === 'home' ? 11 : 4; PLAYER.place(at?.x ?? x, at?.z ?? z, at ? at.ry : G ? G.ry : from === 'home' ? Math.PI : 0); }
+  else if (GATES[area]) { ({ arena: buildArena, concert: buildConcert, cinema: buildCinema })[area](); spawnNPCs(area); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
   else if (area === 'home') { buildHome(); PLAYER.place(W.spawn.x, W.spawn.z, W.spawn.ry); }
   else { buildInterior(area); spawnNPCs(area); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
   W.collectBlockers(); PLAYER.dist = GATES[area] ? 9 : area === 'street' ? 6.5 : area === 'home' ? 4.6 : 5.2; PLAYER.pitch = area === 'cinema' ? 0.22 : GATES[area] ? 0.46 : area === 'street' ? 0.32 : 0.5;
@@ -113,6 +113,12 @@ function updatePeers(dt, t) {
     tmpV.set(a.position.x, 2.35, a.position.z).project(camera); tag.style.display = tmpV.z < 1 ? 'block' : 'none'; tag.style.left = (tmpV.x * 0.5 + 0.5) * innerWidth + 'px'; tag.style.top = (-tmpV.y * 0.5 + 0.5) * innerHeight + 'px';
   }
   for (const [id, a] of peerAvatars) if (!seen.has(id)) { scene.remove(a); peerAvatars.delete(id); $('tag_' + id)?.remove(); }
+  // NPC adları ve konuşma balonları (yakındakiler)
+  const now = performance.now(); npcTick(PROFILE.name || 'dostum', PLAYER.obj.position, now); const live = new Set();
+  NPCS.list.forEach((n, i) => { const id = 'ntag_' + i; const d = n.av.position.distanceTo(PLAYER.obj.position); const bub = n.bubT > now; if (d > (bub ? 16 : 9)) return; live.add(id);
+    let tag = $(id); if (!tag) { tag = document.createElement('div'); tag.id = id; tags.appendChild(tag); } tag.className = bub ? 'bub npc' : 'npc'; tag.textContent = bub ? n.bub : n.name;
+    tmpV.set(n.av.position.x, n.av.position.y + 2.3, n.av.position.z).project(camera); tag.style.display = tmpV.z < 1 ? 'block' : 'none'; tag.style.left = (tmpV.x * 0.5 + 0.5) * innerWidth + 'px'; tag.style.top = (-tmpV.y * 0.5 + 0.5) * innerHeight + 'px'; });
+  tags.querySelectorAll('.npc').forEach((el) => !live.has(el.id) && el.remove());
 }
 NET.onEvent('chat', (m) => { const p = NET.peers.get(m.id); if (p) { p.bub = m.text; p.bubT = performance.now() + 6000; } CHAT.push(m); if (panel === 'chat') renderChat(); else toast('💬 ' + m.name + ': ' + m.text); });
 const CHAT = [];
@@ -217,19 +223,29 @@ function renderPeople() {
   $('share').onclick = async () => { const url = location.origin + location.pathname; try { if (navigator.share) await navigator.share({ title: 'Müzik Sokağı', text: 'Müzik Sokağı\'nda takılalım!', url }); else { await navigator.clipboard.writeText(url); toast('Link kopyalandı'); } } catch { } };
 }
 let chatNPC = null;
-function openChat(n) { chatNPC = n; n.talking = true; openPanel('chat'); }
-function renderChat() {
+function openChat(n) { chatNPC = n; n.talking = true; npcMet(n); openPanel('chat'); }
+// Türkçe yönelme eki: Rıza'ya, Kerem'e
+const dat = (n) => { const v = (n.toLocaleLowerCase('tr').match(/[aeıioöuü]/g) || ['e']).pop(); return n + "'" + (/[aeıioöuü]$/i.test(n) ? 'y' : '') + ('aıou'.includes(v) ? 'a' : 'e'); };
+const QUICK = ['Nasılsın?', 'Ne dinliyorsun?', 'Bana bir şarkı öner', 'Burası nasıl bir yer?', 'Kendinden bahset'];
+function renderChat(typing = false) {
   const n = chatNPC; $('sTitle').textContent = n ? '💬 ' + n.name : '💬 Sohbet';
-  const msgs = n ? n.hist.map((m) => ({ me: m.role === 'user', name: m.role === 'user' ? PROFILE.name : n.name, text: m.content })) : CHAT.slice(-40).map((m) => ({ me: m.id === NET.id, name: m.name, text: m.text }));
-  $('sBody').innerHTML = `${n ? `<p style="color:var(--muted);font-weight:700;margin-top:0">${esc(n.role)}</p>` : '<p style="color:var(--muted);font-weight:700;margin-top:0">Sokaktaki herkesle sohbet. Bir müdavimle konuşmak için yanına git.</p>'}
-    <div id="cLog" style="display:flex;flex-direction:column;gap:6px;max-height:44vh;overflow:auto;margin-bottom:10px">${msgs.map((m) => `<div style="align-self:${m.me ? 'flex-end' : 'flex-start'};max-width:82%;padding:9px 12px;border-radius:16px;background:${m.me ? '#2f80ed' : '#ffffff18'};font-weight:700">${m.me ? '' : `<small style="color:#ffd166">${esc(m.name)}</small><br>`}${esc(m.text)}</div>`).join('')}</div>
-    <div style="display:flex;gap:8px"><input class="search" id="cIn" placeholder="Bir şey yaz…" style="margin:0" maxlength="200"/><button class="btn pri" type="button" id="cGo">Gönder</button></div>`;
+  const msgs = n ? n.hist.map((m) => ({ me: m.role === 'user', name: m.role === 'user' ? PROFILE.name : n.name, text: m.content, song: m.song })) : CHAT.slice(-40).map((m) => ({ me: m.id === NET.id, name: m.name, text: m.text }));
+  const [bl, bh] = n ? BOND(n.aff || 0) : [];
+  $('sBody').innerHTML = `${n ? `<p class="muted" style="margin-top:0">${esc(n.role)} · <span style="color:#ffd166">${bh} ${esc(bl)}</span></p>` : '<p class="muted" style="margin-top:0">Sokaktaki herkesle sohbet. Bir müdavimle konuşmak için yanına git.</p>'}
+    <div id="cLog" class="clog">${msgs.map((m) => `<div class="msg ${m.me ? 'me' : ''}">${m.me ? '' : `<small>${esc(m.name)}</small>`}${esc(m.text)}${m.song ? `<button type="button" class="song-chip" data-sid="${esc(m.song.id)}">🎵 ${esc(m.song.n)} — ${esc(m.song.a)}<b>${MUSIC.isDJ() ? '▶ Çal' : '＋ İste'}</b></button>` : ''}</div>`).join('')}${typing ? `<div class="msg typing"><small>${esc(n.name)}</small><i></i><i></i><i></i></div>` : ''}</div>
+    ${n ? `<div class="chips qk">${QUICK.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+    <div style="display:flex;gap:8px"><input class="search" id="cIn" placeholder="${n ? esc(dat(n.name)) + ' bir şey yaz…' : 'Herkese yaz…'}" style="margin:0" maxlength="200"/><button class="btn pri" type="button" id="cGo">Gönder</button></div>`;
   $('cLog').scrollTop = 1e9;
-  const send = async () => { const v = $('cIn').value.trim(); if (!v) return; $('cIn').value = '';
-    if (n) { n.hist.push({ role: 'user', content: v }); renderChat(); n.hist.pop(); const r = await npcSay(n, v, { song: MUSIC.cur ? MUSIC.cur.track.n + ' — ' + MUSIC.cur.track.a : '', by: MUSIC.cur ? MUSIC.label() : '', me: PROFILE.name }); if (!r) { n.hist.push({ role: 'user', content: v }, { role: 'assistant', content: '(cevap gelmedi, bir daha yaz)' }); } if (panel === 'chat' && chatNPC === n) renderChat(); }
+  $('cLog').onclick = (e) => { const c = e.target.closest('[data-sid]'); if (!c) return; const t = LIB.tracks.find((x) => x.id === c.dataset.sid); if (!t) return; if (MUSIC.isDJ() && MUSIC.building()) { MUSIC.playMine(t); toast('🎵 Çalıyor: ' + t.n); } else if (MUSIC.building()) { MUSIC.request(t); toast('＋ Sıraya eklendi: ' + t.n); } else toast('Bir mekâna girince çalabilirsin'); };
+  const send = async (txt) => { const v = (txt ?? $('cIn').value).trim(); if (!v) return; $('cIn').value = '';
+    if (n) { if (n.busy) return; n.busy = true; n.hist.push({ role: 'user', content: v }); renderChat(true); n.hist.pop();
+      const r = await npcSay(n, v, { song: MUSIC.cur && !MUSIC.paused ? MUSIC.cur.track.n + ' — ' + MUSIC.cur.track.a : '', by: MUSIC.cur ? MUSIC.label() : '', me: PROFILE.name || 'bir misafir' }); n.busy = false;
+      if (!r) n.hist.push({ role: 'user', content: v }, { role: 'assistant', content: '(cevap gelmedi, bir daha yaz)' }); if (panel === 'chat' && chatNPC === n) renderChat(); }
     else { const m = { id: NET.id, name: PROFILE.name, text: v.slice(0, 200) }; NET.send('chat', m); CHAT.push(m); PLAYER.bub = v; renderChat(); } };
-  $('cGo').onclick = send; $('cIn').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+  $('cGo').onclick = () => send(); $('cIn').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+  document.querySelector('.qk')?.addEventListener('click', (e) => { const q = e.target.closest('[data-q]'); if (q) send(q.dataset.q); });
 }
+
 const _close = closePanel; window.closePanel = () => { if (chatNPC) chatNPC.talking = false; chatNPC = null; _close(); };
 $('sClose').onclick = () => window.closePanel();
 function backHome() { MODE = 'home'; window.closePanel(); $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); scene.remove(PLAYER.obj); homeScene(); renderHome(); }

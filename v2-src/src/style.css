@@ -143,11 +143,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dock{max-height:calc(100vh - var(--safe-t) - 220px);overflow-y:auto;scrollbar-width:none}
 
 /* menü aç/kapa */
-.dock-tg{width:64px;border:0;border-radius:18px;padding:8px 0 7px;background:linear-gradient(160deg,#ff8a5cdd,#ffd166cc);color:#2b0f00;font-size:11.5px;font-weight:900;display:flex;flex-direction:column;align-items:center;gap:2px}
+.dock .dock-tg{width:64px;border:0;border-radius:18px;padding:8px 0 7px;background:linear-gradient(160deg,#ff8a5cdd,#ffd166cc);color:#2b0f00;font-size:11.5px;font-weight:900;display:flex;flex-direction:column;align-items:center;gap:2px}
 .dock-tg span{display:grid;place-items:center;height:28px}
 .dock button[data-p]{transition:opacity .2s,transform .2s}
 .dock.closed button[data-p]{display:none}
-@media (orientation:landscape) and (max-height:600px){.dock-tg{width:56px;padding:5px 0}.dock-tg span{height:22px}}
+.dock-tg span{display:grid}@media (orientation:landscape) and (max-height:600px){.dock .dock-tg{width:56px;padding:5px 0}.dock-tg span{height:22px}}
 
 /* oturarak izle: panel kaybolur, video oyundaki ekranın üstünde */
 .tv-mini{display:none}
@@ -158,3 +158,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tv.watch .tv-mini{display:flex;gap:8px;position:fixed;right:12px;bottom:calc(var(--safe-b) + 170px);pointer-events:auto;z-index:32}
 .tv.watch .tv-mini .btn{background:#000b;backdrop-filter:blur(8px);color:#fff}
 .tv-meta .btn{flex:none}
+
+.clog{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto;margin-bottom:8px}
+.msg{align-self:flex-start;max-width:84%;padding:9px 12px;border-radius:16px 16px 16px 4px;background:#ffffff18;font-weight:700;line-height:1.35}
+.msg.me{align-self:flex-end;background:#2f80ed;border-radius:16px 16px 4px 16px}
+.msg small{display:block;color:#ffd166;font-weight:900;font-size:11.5px;margin-bottom:2px}
+.song-chip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:8px;width:100%;border:0;border-radius:12px;padding:9px 11px;background:#1db95426;color:#d8ffe8;font-weight:800;text-align:left}
+.song-chip b{font-size:12px;color:#7cff9a}
+.msg.typing i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#fff;opacity:.5;animation:blink 1s infinite}.msg.typing i:nth-child(3){animation-delay:.2s}.msg.typing i:nth-child(4){animation-delay:.4s}
+.qk{padding:2px 0 10px}
+#tags .npc{background:#1b1430cc;color:#ffd166}
+#tags .npc.bub{background:#fff;color:#1b1430}

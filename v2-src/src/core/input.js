@@ -20,7 +20,7 @@ export function initInput(el) {
 }
 export function moveVec() {
   let x = INPUT.x, y = INPUT.y; const k = INPUT.keys;
-  // WASD yürür; ok tuşları ve Q/E kamerayı çevirir (player.js)
-  if (k.has('w')) y = -1; if (k.has('s')) y = 1; if (k.has('a')) x = -1; if (k.has('d')) x = 1;
+  // WASD ve ↑/↓ yürür; ←/→ ve Q/E kamerayı çevirir, R/F kamerayı eğer (player.js)
+  if (k.has('w') || k.has('arrowup')) y = -1; if (k.has('s') || k.has('arrowdown')) y = 1; if (k.has('a')) x = -1; if (k.has('d')) x = 1;
   const m = Math.min(1, Math.hypot(x, y)); return m < 0.12 ? { x: 0, y: 0, m: 0 } : { x: x / Math.max(1, Math.hypot(x, y)), y: y / Math.max(1, Math.hypot(x, y)), m };
 }
