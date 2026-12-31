@@ -1,5 +1,6 @@
 import { NET, SB_URL, SB_KEY } from './online.js';
 import { MUSIC } from './music.js';
+import { ACT } from './social.js';
 import * as THREE from 'three';
 import { TVS, drawTV, SCREEN } from '../world/interiors.js';
 
@@ -65,7 +66,7 @@ export const TV = {
   play(item, mine = true) {
     const area = this.ctx.area();
     const v = mine ? { area, id: item.id, t: item.t, c: item.c || '', d: item.d || 0, at: Date.now(), by: NET.id, byName: this.ctx.name() } : item;
-    if (mine) { NET.video.set(area, v); NET.send('video', v); }
+    if (mine) { NET.video.set(area, v); NET.send('video', v); ACT.post('🎬', `'${v.t.slice(0, 50)}' videosunu açtı`, area); }
     const start = Math.floor(posOf(v));
     this.playing = v; this.yt = null;
     $('tvPlayer').innerHTML = `<div class="tv-frame"><div id="ytP"></div></div><p id="ytErr" class="muted hidden" style="margin:6px 2px"></p>

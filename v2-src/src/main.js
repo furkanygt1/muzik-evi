@@ -17,6 +17,10 @@ import { TV } from './services/tv.js';
 import { svg, AREA_ICON } from './data/icons.js';
 import { emblem } from './data/emblems.js';
 import { EVENTS, PROFILES } from './services/events.js';
+import { ACT, PUSH, HOMES, BOOK, DEFAULT_DECO, pushCall } from './services/social.js';
+import { QUIZ } from './services/quiz.js';
+import { DECO_OPTS } from './world/interiors.js';
+import { gen } from './services/music.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -72,20 +76,31 @@ function enterWorld() {
   if (MUSIC.building()) setTimeout(() => MUSIC.paused && toast('🎵 Müzik kapalı. Başlatmak için üstteki ▶'), 1500);
   SP.initWebPlayer().catch(() => { });
 }
+/* ---------- evler: her oyuncunun kendi evi; ağda 'home:<sahip>' olarak ayrılır ---------- */
+const HOME = { owner: NET.id, name: '', deco: null };
+const netArea = (a) => (a === 'home' ? 'home:' + HOME.owner : a);
+const myHome = () => HOME.owner === NET.id;
+const myDeco = () => ({ ...DEFAULT_DECO, ...(LS('ms.deco') || {}) });
+async function visitHome(owner, name) {
+  if (owner === NET.id) return goArea('home', { owner });
+  const row = await HOMES.get(owner).catch(() => null);
+  if (row && !row.open) { toast('🔒 ' + name + ' kapısını kapatmış'); return; }
+  goArea('home', { owner, name, deco: row?.deco || DEFAULT_DECO });
+}
 function goArea(area, at) {
-  const from = W.area; MUSIC.leave(); PLAYER.sitting = null;
+  const from = W.area; MUSIC.leave(); PLAYER.sitting = null; if (QUIZ.g) QUIZ.stop();
   if (MUSIC.autoHold && from !== 'lobby') { MUSIC.autoHold = false; MUSIC.paused = false; }
   if (TV.open_) TV.close();
   if (area === 'street') { buildStreet(); spawnNPCs('street'); const i = BUILDINGS.findIndex((b) => b.id === from); const G = GATES[from]; const x = G ? G.x : i >= 0 ? doorX(i) : from === 'home' ? -40 : 0; const z = G ? G.z : i >= 0 ? -1.6 : from === 'home' ? 11 : 4; PLAYER.place(at?.x ?? x, at?.z ?? z, at ? at.ry : G ? G.ry : from === 'home' ? Math.PI : 0); }
   else if (GATES[area]) { ({ arena: buildArena, concert: buildConcert, cinema: buildCinema })[area](); spawnNPCs(area); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
-  else if (area === 'home') { buildHome(); PLAYER.place(W.spawn.x, W.spawn.z, W.spawn.ry); }
+  else if (area === 'home') { HOME.owner = at?.owner || NET.id; HOME.name = at?.name || ''; HOME.deco = myHome() ? myDeco() : { ...DEFAULT_DECO, ...(at?.deco || {}) }; buildHome(HOME.deco, myHome()); if (myHome()) HOMES.save(HOME.deco, LS('ms.door') ?? true); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at?.ry ?? W.spawn.ry); }
   else { buildInterior(area); spawnNPCs(area); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
   W.collectBlockers(); PLAYER.dist = GATES[area] ? 9 : area === 'street' ? 6.5 : area === 'home' ? 4.6 : 5.2; PLAYER.pitch = area === 'cinema' ? 0.22 : GATES[area] ? 0.46 : area === 'street' ? 0.32 : 0.5;
   $('where').innerHTML = svg(AREA_ICON[area] || 'map', 18, 2) + '<span>' + esc(areaName(area)) + '</span>';
   peerAvatars.forEach((a) => scene.remove(a)); peerAvatars.clear();
-  NET.updateProfile({ area }).catch(() => { }); MUSIC.enter(area); TV.enterArea(area); LS('ms.place', { area });
+  NET.updateProfile({ area: netArea(area) }).catch(() => { }); MUSIC.enter(area); TV.enterArea(netArea(area)); LS('ms.place', { area });
 }
-function areaName(a) { return (BUILDINGS.find((b) => b.id === a) || VENUES.find((v) => v.id === a))?.name || (a === 'home' ? 'Evin' : 'Müzik Sokağı'); }
+function areaName(a) { if (a === 'home') return myHome() ? 'Evin' : (HOME.name ? gen(HOME.name) + ' evi' : 'Bir arkadaşın evi'); return (BUILDINGS.find((b) => b.id === a) || VENUES.find((v) => v.id === a))?.name || (a === 'home' ? 'Evin' : 'Müzik Sokağı'); }
 function tvTitle() { return W.area === 'cinema' ? '🎬 Açık Hava Sineması' : W.area === 'home' ? '📺 Evindeki TV' : '📺 ' + areaName(W.area) + ' TV'; }
 function interact(it) {
   if (it.act === 'enter') goArea(it.area);
@@ -96,6 +111,8 @@ function interact(it) {
   else if (it.act === 'drink') { toast(['🥤 Buz gibi limonata, afiyet olsun', '🍵 Çay geldi, ince belli bardakta', '☕ Kahven hazır'][Math.floor(Math.random() * 3)]); }
   else if (it.act === 'npc') openChat(it.npc);
   else if (it.act === 'tv') TV.open(tvTitle());
+  else if (it.act === 'deco') openPanel('deco');
+  else if (it.act === 'book') openPanel('book');
 }
 $('act').onclick = () => { const it = W.nearest(PLAYER.obj.position); if (it) interact(it); };
 
@@ -104,7 +121,7 @@ const peerAvatars = new Map(); const tmpV = new THREE.Vector3();
 function updatePeers(dt, t) {
   const tags = $('tags'); const seen = new Set();
   for (const p of NET.peers.values()) {
-    if (p.area !== W.area) continue; seen.add(p.id);
+    if (p.area !== netArea(W.area)) continue; seen.add(p.id);
     let a = peerAvatars.get(p.id); if (!a || p.dirty) { if (a) scene.remove(a); a = makeAvatar(p.look || DEFAULT_LOOK); a.position.set(p.x, 0, p.z); scene.add(a); peerAvatars.set(p.id, a); p.dirty = false; }
     const k = 1 - Math.exp(-dt * 8); a.position.x += (p.x - a.position.x) * k; a.position.z += (p.z - a.position.z) * k; a.rotation.y = lerpAngle(a.rotation.y, p.r, k);
     animate(a, p.an || 'idle', t); a.position.y = p.an === 'sit' ? 0.08 : 0;
@@ -147,7 +164,7 @@ let panel = null;
 document.querySelector('.dock').onclick = (e) => { const b = e.target.closest('button'); if (!b || !b.dataset.p) return; if (b.dataset.p === 'me') { backHome(); return; } openPanel(b.dataset.p); };
 $('sClose').onclick = () => closePanel();
 function closePanel() { panel = null; $('sheet').classList.add('hidden'); }
-function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat, events: renderEvents })[p](); }
+function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat, events: renderEvents, deco: renderDeco, book: renderBook })[p](); }
 function renderMap() {
   $('sTitle').innerHTML = svg('map', 22, 2) + ' Harita';
   // dikey şema: sokak yukarıdan (batı, Arena) aşağı (doğu, konser) akar; mekânlar solda, evin/park/sinema sağda
@@ -172,22 +189,27 @@ function renderMusic() {
   const c = MUSIC.cur; let h = '';
   if (!SP.on) h += `<div class="sp-card off"><b>Spotify bağlı değil<small>Bağlayınca odalar senin şarkılarınla çalar.</small></b><button class="btn" type="button" id="mSp">Bağla</button></div>`;
   if (c) h += `<div class="row"><img src="${esc(c.track.img)}" alt=""><span class="grow"><b>${esc(c.track.n)}</b><small>${esc(c.track.a)} · ♪ ${esc(MUSIC.label())}</small></span>${MUSIC.isDJ() ? '<button class="btn" type="button" id="mNext" aria-label="Sonraki şarkı">⏭</button>' : ''}</div>`;
+  h += quizBtn();
   if (SP.on) h += `<button class="btn big-pp ${MUSIC.paused ? 'pri' : ''}" type="button" id="mPP">${svg(MUSIC.paused ? 'play' : 'pause', 22, 2.4)} ${MUSIC.paused ? 'Müziği devam ettir' : 'Müziği durdur'}</button>`;
   if (!b) h += '<p style="color:var(--muted);font-weight:700">Burada oda müziği yok. Bir mekâna gir: odaya ilk giren DJ olur ve kendi listesinden çalar; sonra gelenler aynı şarkıyı dinler, şarkı ister ve oy verir.</p>';
   else { const list = LIB.forGenres(b.genres); h += `<div id="mQueue"></div><p class="muted" style="margin:4px 2px 8px">${MUSIC.isDJ() ? 'DJ sensin: dokunduğun şarkı hemen çalar.' : 'DJ ' + esc(c.byName) + ': dokunduğun şarkı sıraya girer, en çok oy alan sıradaki olur.'}</p><input class="search" id="mQ" placeholder="Listende ara (${list.length} şarkı bu odaya uygun)" /><div id="mList"></div>`; }
   $('sBody').innerHTML = h;
-  $('mSp') && ($('mSp').onclick = () => SP.login()); $('mPP') && ($('mPP').onclick = () => togglePause()); $('mNext') && ($('mNext').onclick = () => { MUSIC.next(); renderMusic(); });
+  $('mSp') && ($('mSp').onclick = () => SP.login()); $('mPP') && ($('mPP').onclick = () => togglePause()); $('mQuiz') && ($('mQuiz').onclick = () => { closePanel(); QUIZ.start(netArea(W.area)); }); $('mNext') && ($('mNext').onclick = () => { MUSIC.next(); renderMusic(); });
   if (b) { renderQueue(); const draw = (q) => { const list = LIB.forGenres(b.genres).filter((t) => !q || (t.n + ' ' + t.a).toLocaleLowerCase('tr').includes(q)).slice(0, 80); $('mList').innerHTML = list.map((t) => `<button class="row" type="button" data-id="${t.id}"><img src="${esc(t.img)}" alt="" loading="lazy"><span class="grow"><b>${esc(t.n)}</b><small>${esc(t.a)}</small></span><span class="tag">${MUSIC.isDJ() ? '▶ Çal' : '＋ İste'}</span></button>`).join('') || '<p style="color:var(--muted)">Bu odaya uygun şarkın yok.</p>'; };
     draw(''); $('mQ').oninput = (e) => draw(e.target.value.toLocaleLowerCase('tr').trim());
     $('mList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (!r) return; const t = LIB.tracks.find((x) => x.id === r.dataset.id);
-      if (MUSIC.isDJ()) { MUSIC.playMine(t); closePanel(); toast('🎵 Çalıyor: ' + t.n); } else { MUSIC.request(t); toast('＋ Sıraya eklendi: ' + t.n); } }; }
+      if (MUSIC.isDJ()) { MUSIC.playMine(t); closePanel(); toast('🎵 Çalıyor: ' + t.n); } else { MUSIC.request(t); ACT.post('🎵', `'${t.n}' şarkısını istedi`, netArea(W.area)); toast('＋ Sıraya eklendi: ' + t.n); } }; }
 }
+function quizBtn() { return MUSIC.building() && !QUIZ.g ? (QUIZ.canHost() ? '<button class="btn pri" type="button" id="mQuiz" style="width:100%;margin-bottom:10px">🎯 Şarkıyı Tahmin Et oyunu başlat</button>' : '') : ''; }
 function renderQueue() {
   const el = $('mQueue'); if (!el) return; const Q = [...MUSIC.queue].sort((a, z) => z.votes.length - a.votes.length || a.at - z.at);
   el.innerHTML = Q.length ? `<h3 class="qh">Sıradakiler · istekler</h3>` + Q.map((q, i) => `<div class="row"><img src="${esc(q.track.img)}" alt=""><span class="grow"><b>${i === 0 ? '⏭ ' : ''}${esc(q.track.n)}</b><small>${esc(q.track.a)} · ${esc(q.byName)} istedi</small></span><button class="btn vote ${q.votes.includes(NET.id) ? 'on' : ''}" type="button" data-v="${q.rid}" aria-label="Oy ver">👍 ${q.votes.length}</button></div>`).join('') : '';
   el.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) MUSIC.vote(b.dataset.v); };
 }
 MUSIC.on(() => panel === 'music' && renderQueue());
+// DJ olunca arkadaşlara duyur
+let lastDJ = ''; MUSIC.on(() => { const c = MUSIC.cur; const k = c ? c.area + ':' + c.by : ''; if (c && c.by === NET.id && k !== lastDJ && !MUSIC.paused) ACT.post('🎧', `${areaName(W.area)}'da DJ oldu`, netArea(W.area)); lastDJ = k; });
+let arrived = false; NET.onEvent('online', () => { if (arrived) return; arrived = true; ACT.post('👋', 'sokağa geldi', 'street'); pushCall({ type: 'arrive' }); PUSH.refresh(); });
 /* ---------- etkinlik takvimi ---------- */
 const PLACES = () => [...VENUES, ...BUILDINGS].map((b) => [b.id, b.name]).concat([['street', 'Müzik Sokağı'], ['home', 'Benim evim']]);
 const when = (iso) => { const d = new Date(iso), now = new Date(); const day = d.toDateString() === now.toDateString() ? 'Bugün' : d.toDateString() === new Date(Date.now() + 864e5).toDateString() ? 'Yarın' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }); return day + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); };
@@ -201,7 +223,7 @@ async function renderEvents(reload = true) {
       <button class="btn pri" type="submit" style="width:100%">Etkinliği duyur</button></form>`;
   $('sBody').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { window.closePanel(); goArea(b.dataset.go); }));
   $('evF').onsubmit = async (e) => { e.preventDefault(); const t = $('evT').value.trim(), d = $('evD').value; if (!t || !d) return; if (Date.parse(d) < Date.now() - 6e5) { toast('Geçmiş bir saat seçtin'); return; }
-    try { await EVENTS.add(t, $('evA').value, d); toast('📅 Etkinlik duyuruldu'); renderEvents(false); } catch { toast('Etkinlik kaydedilemedi, internetini kontrol et'); } };
+    try { const an = areaName($('evA').value); await EVENTS.add(t, $('evA').value, d, an); ACT.post('📅', `'${t}' etkinliği kurdu · ${when(new Date(d).toISOString())} · ${an}`); pushCall({ type: 'event_new', title: t, when: when(new Date(d).toISOString()), area: an }); toast('📅 Etkinlik duyuruldu'); renderEvents(false); } catch { toast('Etkinlik kaydedilemedi, internetini kontrol et'); } };
   if (reload && await EVENTS.load() && panel === 'events') renderEvents(false);
 }
 function checkEvents() { const e = EVENTS.due(); if (!e) return; const b = $('vBanner'); b.innerHTML = `<span>🎉 <b>${esc(e.title)}</b> başladı · ${esc(areaName(e.area))}</span><button class="btn pri" type="button" id="evGo">Git</button><button class="btn" type="button" id="evNo" aria-label="Kapat">✕</button>`; b.classList.remove('hidden'); $('evGo').onclick = () => { b.classList.add('hidden'); goArea(e.area); }; $('evNo').onclick = () => b.classList.add('hidden'); }
@@ -215,13 +237,52 @@ async function syncProfile() {
 }
 const saveProfile = () => SP.me?.id && PROFILES.save(SP.me.id, PROFILE.name, PROFILE.look);
 
+const whereOf = (a) => (a?.startsWith('home:') ? (a === 'home:' + NET.id ? 'Senin evinde' : 'Bir evde') : areaName(a) || 'Sokakta');
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'şimdi' : m < 60 ? m + ' dk önce' : Math.round(m / 60) + ' sa önce'; };
 function renderPeople() {
-  $('sTitle').textContent = '👥 Kişiler'; const P = [...NET.peers.values()];
-  const where = (a) => BUILDINGS.find((b) => b.id === a)?.name || (a === 'home' ? 'Evinde' : 'Sokakta');
-  $('sBody').innerHTML = (NET.on ? '' : '<p style="color:var(--muted)">Sunucuya bağlanılıyor…</p>') + (P.length ? P.map((p) => `<div class="row"><span style="font-size:28px">👤</span><span class="grow"><b>${esc(p.name)}</b><small>${esc(where(p.area))}${NET.music.get(p.area)?.by === p.id ? ' · DJ' : ''}</small></span><button class="btn pri" type="button" data-go="${p.id}">Yanına git</button></div>`).join('') : '<p style="color:var(--muted);font-weight:700">Şu an sokakta senden başka kimse yok. Arkadaşlarına bu sayfanın linkini gönder.</p>') + `<button class="btn" type="button" id="share" style="width:100%;margin-top:6px">🔗 Arkadaşını davet et</button>`;
-  $('sBody').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { const p = NET.peers.get(b.dataset.go); closePanel(); if (p.area !== W.area) goArea(p.area); setTimeout(() => PLAYER.place(p.x + 1, p.z + 1, p.r), 60); }));
-  $('share').onclick = async () => { const url = location.origin + location.pathname; try { if (navigator.share) await navigator.share({ title: 'Müzik Sokağı', text: 'Müzik Sokağı\'nda takılalım!', url }); else { await navigator.clipboard.writeText(url); toast('Link kopyalandı'); } } catch { } };
+  $('sTitle').innerHTML = svg('people', 22, 2) + ' Kişiler'; const P = [...NET.peers.values()];
+  const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  const bell = !PUSH.supported ? (ios && !standalone ? `<p class="muted">🔔 Telefon bildirimi için önce Safari'de Paylaş → Ana Ekrana Ekle, sonra uygulamayı simgeden aç.</p>` : '') : `<button class="btn ${PUSH.on ? '' : 'pri'}" type="button" id="bell" style="width:100%;margin-bottom:10px">${PUSH.on ? '🔔 Bildirimler açık · kapat' : '🔕 Bildirimleri aç: arkadaşın gelince, etkinlik başlayınca, evine not bırakılınca'}</button>`;
+  $('sBody').innerHTML = bell + (NET.on ? '' : '<p class="muted">Sunucuya bağlanılıyor…</p>') + (P.length ? P.map((p) => `<div class="row"><span style="font-size:28px">👤</span><span class="grow"><b>${esc(p.name)}</b><small>${esc(whereOf(p.area))}${NET.music.get(p.area)?.by === p.id ? ' · DJ' : ''}</small></span><button class="btn" type="button" data-home="${p.id}" aria-label="Evine git">🏠</button><button class="btn pri" type="button" data-go="${p.id}">Yanına git</button></div>`).join('') : '<p class="muted">Şu an senden başka kimse yok. Arkadaşlarına linki gönder.</p>')
+    + `<button class="btn" type="button" id="share" style="width:100%;margin-top:6px">🔗 Arkadaşını davet et</button>`
+    + `<h3 class="qh" style="margin-top:16px">Son hareketler</h3>` + (ACT.list.length ? ACT.list.slice(0, 20).map((a) => `<div class="act"><span>${a.icon}</span><p><b>${esc(a.name)}</b> ${esc(a.text)}<small>${ago(a.at)}</small></p></div>`).join('') : '<p class="muted">Henüz bir hareket yok.</p>');
+  $('sBody').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { const p = NET.peers.get(b.dataset.go); closePanel(); if (p.area?.startsWith('home:')) visitHome(p.area.slice(5), p.name); else { if (p.area !== W.area) goArea(p.area); setTimeout(() => PLAYER.place(p.x + 1, p.z + 1, p.r), 60); } }));
+  $('sBody').querySelectorAll('[data-home]').forEach((b) => (b.onclick = () => { const p = NET.peers.get(b.dataset.home); closePanel(); visitHome(p.id, p.name); }));
+  $('bell') && ($('bell').onclick = async () => { try { if (PUSH.on) { await PUSH.disable(); toast('🔕 Bildirimler kapandı'); } else { await PUSH.enable(); toast('🔔 Bildirimler açıldı'); } } catch (e) { toast(e.message === 'denied' ? 'Bildirim izni verilmedi. Telefon ayarlarından açabilirsin.' : 'Bildirim açılamadı'); } renderPeople(); });
+  $('share').onclick = async () => { const url = location.origin + location.pathname.replace(/v2\/?$/, ''); try { if (navigator.share) await navigator.share({ title: 'Müzik Sokağı', text: 'Müzik Sokağı\'nda takılalım!', url }); else { await navigator.clipboard.writeText(url); toast('Link kopyalandı'); } } catch { } };
 }
+ACT.on((a) => { if (a.id !== NET.id && ['👋', '🎧', '📅', '🎯', '📖'].includes(a.icon)) toast(a.icon + ' ' + a.name + ' ' + a.text); if (panel === 'people') renderPeople(); });
+
+/* ---------- ev süsleme ---------- */
+function renderDeco() {
+  $('sTitle').textContent = '🎨 Evini düzenle'; const d = myDeco(); const open = LS('ms.door') ?? true;
+  const sw = (k, label) => `<h3 class="qh">${label}</h3><div class="deco-sw">${DECO_OPTS[k].map((o) => `<button type="button" data-k="${k}" data-v="${o[0]}" class="${d[k] === o[0] ? 'on' : ''}" ${k === 'sofa' || k === 'light' ? `style="--sw:${o[0]}"` : k === 'wall' ? `style="--sw:${o[2]}"` : ''}>${k === 'sofa' || k === 'light' || k === 'wall' ? '<i></i>' : ''}${esc(o[1])}</button>`).join('')}</div>`;
+  const imgs = [...new Map(LIB.tracks.filter((t) => t.img).map((t) => [t.img, t])).values()].slice(0, 24);
+  const tg = (k, label) => `<button type="button" data-t="${k}" class="${d[k] ? 'on' : ''}">${label}</button>`;
+  $('sBody').innerHTML = `<button class="btn ${open ? '' : 'pri'}" type="button" id="door" style="width:100%;margin-bottom:8px">${open ? '🚪 Kapın açık: arkadaşların gelebilir · kapat' : '🔒 Kapın kapalı · aç'}</button>
+    ${sw('wall', 'Duvar')}${sw('floor', 'Zemin')}${sw('rug', 'Halı')}${sw('sofa', 'Kanepe')}${sw('light', 'Işık rengi')}
+    <h3 class="qh">Eşyalar</h3><div class="deco-sw">${tg('shelf', '📚 Plak rafı')}${tg('fairy', '✨ Ampul dizisi')}${tg('disco', '🪩 Disko topu')}${tg('beanbags', '🛋 Armut koltuk')}<button type="button" id="plants">🪴 Saksı: ${d.plants}</button></div>
+    <h3 class="qh">Neon yazı</h3><input class="search" id="neon" maxlength="16" placeholder="Duvara neon yazı (ör. Yiğit'in Yeri)" value="${esc(d.neon)}" />
+    <h3 class="qh">Albüm posterleri (en çok 4)</h3>${imgs.length ? `<div class="deco-posters">${imgs.map((t) => `<button type="button" data-p="${esc(t.img)}" class="${d.posters.includes(t.img) ? 'on' : ''}" title="${esc(t.n)}"><img src="${esc(t.img)}" alt="${esc(t.n)}" loading="lazy"></button>`).join('')}</div>` : '<p class="muted">Spotify\'ı bağlayınca kendi albüm kapaklarını asabilirsin.</p>'}`;
+  const apply = (nd) => { LS('ms.deco', nd); HOMES.save(nd, LS('ms.door') ?? true); const p = PLAYER.obj.position; goArea('home', { owner: NET.id, x: p.x, z: p.z, ry: PLAYER.obj.rotation.y }); renderDeco(); };
+  $('sBody').querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => apply({ ...d, [b.dataset.k]: b.dataset.v })));
+  $('sBody').querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => apply({ ...d, [b.dataset.t]: !d[b.dataset.t] })));
+  $('plants').onclick = () => apply({ ...d, plants: (d.plants + 1) % 5 });
+  $('neon').onchange = (e) => apply({ ...d, neon: e.target.value.trim().slice(0, 16) });
+  $('sBody').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { const u = b.dataset.p; const P = d.posters.includes(u) ? d.posters.filter((x) => x !== u) : [...d.posters, u].slice(-4); apply({ ...d, posters: P }); }));
+  $('door').onclick = () => { LS('ms.door', !open); HOMES.save(d, !open); renderDeco(); toast(!open ? '🚪 Kapın açıldı' : '🔒 Kapın kapandı'); };
+}
+
+/* ---------- ziyaretçi defteri ---------- */
+async function renderBook() {
+  $('sTitle').textContent = '📖 Ziyaretçi defteri'; const owner = HOME.owner;
+  $('sBody').innerHTML = `<p class="muted" style="margin-top:0">${myHome() ? 'Evine gelenlerin bıraktığı notlar.' : esc(areaName('home')) + ': bir not bırak, sahibine bildirim gider.'}</p>
+    ${myHome() ? '' : `<div style="display:flex;gap:8px;margin-bottom:10px"><input class="search" id="bkT" maxlength="140" placeholder="Bir not yaz…" style="margin:0"/><button class="btn pri" type="button" id="bkGo">Bırak</button></div>`}<div id="bkL"><p class="muted">Yükleniyor…</p></div>`;
+  const load = async () => { const L = await BOOK.list(owner).catch(() => null); if (panel !== 'book') return; $('bkL').innerHTML = L == null ? '<p class="muted">Defter açılamadı.</p>' : L.length ? L.map((e) => `<div class="act"><span>✍️</span><p><b>${esc(e.from_name)}</b> ${esc(e.text)}<small>${ago(Date.parse(e.created_at))}</small></p></div>`).join('') : '<p class="muted">Defter henüz boş.</p>'; };
+  load();
+  $('bkGo') && ($('bkGo').onclick = async () => { const t = $('bkT').value.trim(); if (!t) return; try { await BOOK.add(owner, t); ACT.post('📖', `${HOME.name ? gen(HOME.name) + ' evine' : 'bir eve'} not bıraktı`, netArea('home')); $('bkT').value = ''; toast('📖 Not bırakıldı'); load(); } catch { toast('Not kaydedilemedi'); } });
+}
+
 let chatNPC = null;
 function openChat(n) { chatNPC = n; n.talking = true; npcMet(n); openPanel('chat'); }
 // Türkçe yönelme eki: Rıza'ya, Kerem'e
@@ -259,7 +320,7 @@ function frame() {
     PLAYER.update(dt, t, W); W.update(dt, t); lightFor(W.area, PLAYER.obj.position);
     const it = W.nearest(PLAYER.obj.position); const a = $('act');
     if (it && !(it.act === 'sit' && PLAYER.sitting)) { a.classList.remove('hidden'); $('actIcon').textContent = it.icon; $('actLabel').textContent = it.label; } else a.classList.add('hidden');
-    NET.tick(dt, { area: W.area, x: PLAYER.obj.position.x, z: PLAYER.obj.position.z, r: PLAYER.obj.rotation.y, an: PLAYER.an });
+    NET.tick(dt, { area: netArea(W.area), x: PLAYER.obj.position.x, z: PLAYER.obj.position.z, r: PLAYER.obj.rotation.y, an: PLAYER.an });
     updatePeers(dt, t);
     BAND.playing = !!(MUSIC.cur && !MUSIC.paused && (!SP.on || SP.state?.playing !== false));
     TV.frame(camera);
@@ -297,7 +358,8 @@ checkUpdate(); document.addEventListener('visibilitychange', () => document.visi
   EVENTS.load().then(checkEvents); setInterval(() => MODE === 'world' && checkEvents(), 30000);
   SP.listeners.push(() => MODE === 'home' && renderSpotifyCard());
   initInput(renderer.domElement);
-  TV.init({ area: () => W.area, name: () => PROFILE.name || 'Biri', title: tvTitle, seated: () => !!PLAYER.sitting, autoWatch: () => W.area === 'cinema' || !!PLAYER.sitting,
+  QUIZ.init({ area: () => netArea(W.area), name: () => PROFILE.name || 'Biri', where: () => areaName(W.area) });
+  TV.init({ area: () => netArea(W.area), name: () => PROFILE.name || 'Biri', title: tvTitle, seated: () => !!PLAYER.sitting, autoWatch: () => W.area === 'cinema' || !!PLAYER.sitting,
     sitNear: () => { if (PLAYER.sitting) return PLAYER.sitting; const p = PLAYER.obj.position; let b = null, bd = 1e9; for (const st of W.seats) { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; b = st; } } if (b && bd < 16) PLAYER.sit(b); if (b) PLAYER.pitch = innerWidth < innerHeight ? 0.34 : 0.14; return b; } });
   // telefonda menü açılır kapanır
   const dock = document.querySelector('.dock'); const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'dock-tg'; tg.setAttribute('aria-label', 'Menüyü aç/kapat');

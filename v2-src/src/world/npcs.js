@@ -7,13 +7,13 @@ import { LIB } from '../services/library.js';
 // Mekânların ve sokağın insanları. Yapay zekâ sohbeti Supabase'deki npc-chat fonksiyonu üzerinden.
 // [ad, kim, konuşma tarzı, davranış] davranış: sit (oturur), walk (dolaşır), stand (ayakta), dance
 const PEOPLE = {
-  hiphop: [['Deniz', 'Beatmaker, gece işçi gündüz MC', 'samimi, argo kullanan'], ['Selin', 'Breakdans eğitmeni', 'enerjik, şakacı', 'dance']],
-  neon: [['Kaan', 'Hafta sonu DJ, mühendis', 'kısa ve net'], ['Mira', 'Işık tasarımcısı', 'hayalperest', 'dance'], ['Leo', 'Brezilyalı turist', 'Türkçesi bozuk, neşeli']],
-  anadolu: [['Hasan Usta', 'Saz ustası, 58 yaşında, Sivaslı', 'babacan, deyimlerle konuşan'], ['Elif', 'Halk bilimi öğrencisi', 'meraklı, kibar']],
-  istanbul: [['Bora', 'Barın sahibi, eski davulcu', 'alaycı ama iyi kalpli'], ['Ece', 'Grubunda vokal, kafe çalışanı', 'neşeli, çabuk konuşan']],
-  rock: [['Metin', 'Plak koleksiyoncusu, 45 yaşında', 'az konuşan, bilgili'], ['Zeynep', 'Metal grubunda gitarist', 'sert görünümlü, sıcak']],
-  plak: [['Ayşe', 'Plak & Kahve\'nin sahibi', 'sakin, şiirsel'], ['Can', 'Şarkı yazarı, üniversite öğrencisi', 'utangaç, içten']],
-  caz: [['Nevzat', 'Emekli piyanist', 'kibar, nostaljik'], ['Lale', 'Caz şarkıcısı', 'zarif, esprili']],
+  hiphop: [['Deniz', 'Beatmaker, gece işçi gündüz MC', 'samimi, argo kullanan'], ['Selin', 'Breakdans eğitmeni', 'enerjik, şakacı', 'dance'], ['Emre', 'Grafiti sanatçısı, garajın duvarlarını o boyadı', 'rahat, sanatçı ruhlu']],
+  neon: [['Kaan', 'Hafta sonu DJ, mühendis', 'kısa ve net'], ['Mira', 'Işık tasarımcısı', 'hayalperest', 'dance'], ['Leo', 'Brezilyalı turist', 'Türkçesi bozuk, neşeli'], ['Defne', 'Kulübün barmeni, herkesin sırrını bilir', 'zeki, iğneleyici ama sıcak', 'stand', [-7, 3.8]]],
+  anadolu: [['Hasan Usta', 'Saz ustası, 58 yaşında, Sivaslı', 'babacan, deyimlerle konuşan'], ['Elif', 'Halk bilimi öğrencisi', 'meraklı, kibar'], ['Fadime Ana', 'Avluda gözleme ve çay yapan, Sivaslı', 'anaç, herkese yemek ikram eden', 'stand', [7, -1]]],
+  istanbul: [['Bora', 'Barın sahibi, eski davulcu', 'alaycı ama iyi kalpli'], ['Ece', 'Grubunda vokal, kafe çalışanı', 'neşeli, çabuk konuşan'], ['Cem', 'Ece\'nin grubunda bas gitarist', 'sakin, kuru espriler yapan']],
+  rock: [['Metin', 'Plak koleksiyoncusu, 45 yaşında', 'az konuşan, bilgili'], ['Zeynep', 'Metal grubunda gitarist', 'sert görünümlü, sıcak'], ['Barış', 'Zeynep\'in grubunun davulcusu', 'az konuşan, lafı kısa, ritim delisi']],
+  plak: [['Ayşe', 'Plak & Kahve\'nin sahibi', 'sakin, şiirsel'], ['Can', 'Şarkı yazarı, üniversite öğrencisi', 'utangaç, içten'], ['Nazlı', 'İllüstratör, plak kapakları çiziyor', 'renkli, hayalperest, biraz dalgın']],
+  caz: [['Nevzat', 'Emekli piyanist', 'kibar, nostaljik'], ['Lale', 'Caz şarkıcısı', 'zarif, esprili'], ['Selim', 'Genç saksafoncu, Nevzat\'ın öğrencisi', 'hevesli, saygılı, biraz telaşlı']],
   street: [
     ['Simitçi Rıza', 'Sokağın köşesinde 30 yıldır simit satan amca', 'babacan, mahalle ağzıyla konuşan, herkesi tanıyan', 'stand', [-8, 3.2]],
     ['Melis', 'Fotoğrafçı, sokağın gece ışıklarını çekiyor', 'sakin, gözlemci, estetik meraklısı', 'walk'],
@@ -23,11 +23,44 @@ const PEOPLE = {
     ['Yasemin', 'Kafede laptopla çalışan yazılımcı', 'esprili, teknoloji meraklısı', 'sit'],
     ['Okan', 'Kurye, molada', 'yorgun ama güler yüzlü, futbol sever', 'walk'],
     ['Derya', 'Sokağın etkinliklerini düzenleyen gönüllü', 'organizatör, coşkulu, herkesi etkinliğe çağıran', 'walk'],
+    ['Zehra', 'Sokağın çiçekçisi', 'neşeli, çiçek dilinden konuşan', 'stand', [20, 2.6]],
+    ['Mert', 'Köpeği Pamuk\'u gezdiren veteriner', 'hayvansever, rahat', 'walk'],
+    ['Aylin', 'Melis\'in kız kardeşi, konservatuvar öğrencisi', 'heyecanlı, klasik müzik sever', 'sit'],
+    ['Hakan', 'Gece taksicisi, molada', 'muhabbetçi, eski İstanbul şarkılarını seven', 'stand', [-30, 2.4]],
   ],
-  arena: [['Burak', 'Stadyum güvenlik görevlisi, aslında rock hayranı', 'resmî başlar, sonra açılır', 'stand', [6, 14]], ['Aslı', 'Konser fotoğrafçısı', 'heyecanlı, sahne arkası hikâyeleri anlatan', 'dance'], ['Umut', 'İlk konserine gelmiş üniversiteli', 'çok heyecanlı, sorular soran', 'sit']],
-  concert: [['Gizem', 'Festival müdavimi, çadırda kalıyor', 'özgür ruhlu, doğa sever', 'sit'], ['Ali Abi', 'Mısırcı, festival emektarı', 'şakacı, pazarlıkçı', 'stand', [-17, 6]], ['Ozan', 'Sahne teknisyeni', 'teknik detay meraklısı, pratik', 'dance']],
-  cinema: [['Sinan', 'Sinemanın projeksiyoncusu, film kurdu', 'film repliklerini seven, tutkulu', 'stand', [2.5, 14.5]], ['Pelin', 'Film eleştirmeni olmak isteyen öğrenci', 'analitik, tartışmayı seven', 'sit']],
+  arena: [['Burak', 'Stadyum güvenlik görevlisi, aslında rock hayranı', 'resmî başlar, sonra açılır', 'stand', [6, 14]], ['Aslı', 'Konser fotoğrafçısı', 'heyecanlı, sahne arkası hikâyeleri anlatan', 'dance'], ['Umut', 'İlk konserine gelmiş üniversiteli', 'çok heyecanlı, sorular soran', 'sit'], ['Kaya', 'Arena\'nın yerleşik DJ\'i', 'kendinden emin, rekabetçi', 'dance']],
+  concert: [['Gizem', 'Festival müdavimi, çadırda kalıyor', 'özgür ruhlu, doğa sever', 'sit'], ['Ali Abi', 'Mısırcı, festival emektarı', 'şakacı, pazarlıkçı', 'stand', [-17, 6]], ['Ozan', 'Sahne teknisyeni', 'teknik detay meraklısı, pratik', 'dance'], ['Su', 'Gizem\'in festival arkadaşı, ukulele çalıyor', 'tatlı, sakin', 'sit']],
+  cinema: [['Sinan', 'Sinemanın projeksiyoncusu, film kurdu', 'film repliklerini seven, tutkulu', 'stand', [2.5, 14.5]], ['Pelin', 'Film eleştirmeni olmak isteyen öğrenci', 'analitik, tartışmayı seven', 'sit'], ['Kadir Abi', 'Patlamış mısırcı, Ali Abi\'nin kardeşi', 'tatlı dilli, rekabetçi', 'stand', [-13.8, 14]]],
 };
+// İlişkiler: [A, B, A'nın gözünden B, B'nin gözünden A, aralarındaki kısa konuşmalar [A der, B der]]
+const RELS = [
+  ['Hasan Usta', 'Fadime Ana', 'eşin, 35 yıllık', 'eşin Hasan, 35 yıllık', [['Hanım, bir çay daha olur mu?', 'Olur Hasan, ama sazı akort et önce!'], ['Bu türküyü sana yazmıştım, hatırlar mısın?', 'Hatırlamaz olur muyum, gençtik…']]],
+  ['Hasan Usta', 'Elif', 'çırağın, saz öğrettiğin öğrenci', 'saz hocan, usta', [['Elif kızım, bağlamayı dik tut.', 'Tamam ustam, bir daha deneyeyim.']]],
+  ['Bora', 'Ece', 'barında çalışan, kızın gibi gördüğün kişi', 'patronun ama baba gibi', [['Ece, sahne yine senin akşam!', 'Bora abi zam yapmazsan söylemem 😄']]],
+  ['Ece', 'Cem', 'grubundaki basçı, sürekli tartıştığın', 'grubundaki vokalist, tartıştığın', [['Cem, nakaratı hızlı çalıyorsun!', 'Ben değil, sen yavaş söylüyorsun.']]],
+  ['Kerem', 'Ece', 'gizlice âşık olduğun kız', 'parkta gitar çalan, sana hep bakan çocuk', []],
+  ['Deniz', 'Selin', 'ekip arkadaşın, beat konusunda kapıştığın', 'ekip arkadaşın, beat konusunda kapıştığın', [['Bu beat\'e dans edemezsin bence.', 'İzle de gör Deniz!']]],
+  ['Deniz', 'Emre', 'kuzenin', 'kuzenin', [['Duvardaki yeni çizim efsane olmuş kuzen.', 'Senin yeni beat\'ine yaptım onu.']]],
+  ['Kaan', 'Mira', 'eski sevgilin, şimdi iyi arkadaşın', 'eski sevgilin, şimdi iyi arkadaşın', [['Işıkları biraz mora çeker misin?', 'Her zamanki gibi mor, değil mi Kaan?']]],
+  ['Kaan', 'Kaya', 'Arena\'daki DJ rakibin', 'Neon\'daki DJ rakibin', []],
+  ['Defne', 'Leo', 'her akşam aynı kokteyli isteyen turist', 'çok iyi barmen arkadaşın', [['Yine mi aynısından Leo?', 'Sim! Aynısı, por favor!']]],
+  ['Metin', 'Ayşe', 'eski sevgilin, hâlâ plak alıp verdiğin', 'eski sevgilin, plak koleksiyoncusu', []],
+  ['Zeynep', 'Barış', 'grubunun davulcusu', 'grubunun gitaristi', [['Prova saat kaçtaydı?', 'Sekiz. Geç kalma.']]],
+  ['Can', 'Nazlı', 'kapak çizen, sana yakın arkadaş', 'gizlice hoşlandığın şarkı yazarı', [['Yeni şarkıma kapak çizer misin?', 'Ç-çizerim tabii, ne zaman istersen!']]],
+  ['Nevzat', 'Selim', 'öğrencin, genç saksafoncu', 'hocan', [['Selim, nefesini acele etme.', 'Haklısınız hocam, sakin olacağım.']]],
+  ['Nevzat', 'Nermin Teyze', 'gençlikte dans ettiğin eski dost', 'gençlikte dans ettiğin eski dost', []],
+  ['Simitçi Rıza', 'Nermin Teyze', '30 yıllık komşun', '30 yıllık komşun', [['Nermin Hanım, sıcak simit var!', 'Sağ ol Rıza, bir de çay olsa…']]],
+  ['Tuna', 'Okan', 'abin', 'küçük kardeşin', [['Abi, bana da bir sipariş götür!', 'Git ders çalış Tuna!']]],
+  ['Melis', 'Aylin', 'kız kardeşin', 'ablan', [['Aylin, gel şu ışıkta bir fotoğrafını çekeyim.', 'Yine mi abla?']]],
+  ['Yasemin', 'Tuna', 'kod öğrettiğin genç', 'sana kod öğreten abla', [['Tuna, ödevin bitti mi?', 'Yarın bakarız ya…']]],
+  ['Derya', 'Zehra', 'etkinliklerine çiçek veren arkadaşın', 'etkinlikleri düzenleyen arkadaşın', [['Zehra, Cuma\'ya çiçek lazım!', 'Ayçiçeği getiririm, söz.']]],
+  ['Burak', 'Umut', 'ilk konserine gelen, sürekli soru soran çocuk', 'yardımsever güvenlik abi', [['Abi, sahne arkasına girebilir miyim?', 'Yok kardeşim, ama ön sıra senin.']]],
+  ['Ali Abi', 'Kadir Abi', 'kardeşin, sinemada mısır satan rakibin', 'abin, konserde mısır satan rakibin', []],
+  ['Gizem', 'Su', 'festival arkadaşın', 'festival arkadaşın', [['Su, o şarkıyı ukuleleyle çalsana.', 'Sen söylersen çalarım!']]],
+  ['Sinan', 'Pelin', 'film öğrettiğin öğrenci', 'film hocan sayılır', [['Bu sahnedeki ışığa dikkat et Pelin.', 'Not aldım hocam!']]],
+  ['Mert', 'Zehra', 'köpeğin Pamuk\'un en sevdiği çiçekçi', 'Pamuk\'un sahibi', []],
+];
+const relsOf = (name) => RELS.flatMap(([a, b, ab, ba]) => (a === name ? [`${b} (${ab})`] : b === name ? [`${a} (${ba})`] : []));
 const LOOKS = (k, area) => ({ hair: ['short', 'long', 'curly', 'bun', 'buzz', 'mohawk', 'none'][(k + area.length) % 7], hairColor: ['#1b1b1b', '#6b4423', '#d9b26a', '#3b2416', '#a0a0a0'][(k * 3 + area.length) % 5], beard: (k + area.length) % 3 === 0 ? 'full' : 'none', top: ['tee', 'jacket', 'shirt', 'hoodie'][k % 4], topColor: ['#e76f51', '#2a9d8f', '#6a4c93', '#f4a261', '#1d3557', '#e9c46a', '#8d99ae'][(k + area.length) % 7], pants: ['#264653', '#3d405b', '#1b1b1b', '#6b705c'][k % 4], skin: ['#eac09c', '#d6a179', '#f6d7c3', '#b57c55', '#8d5524'][(k * 2 + area.length) % 5], hat: ['none', 'none', 'cap', 'beanie', 'none', 'fedora'][(k + area.length) % 6], glasses: k % 4 === 1 ? 'round' : 'none' });
 // sokakta dolaşma rotası: kaldırım boyunca gidip gelir
 const ROUTE = (k) => { const z = k % 2 ? 1.2 : 7.4; return [[-62 + k * 9, z], [-20 + k * 7, z], [30 - k * 5, z + (k % 2 ? 2 : -2)], [60 - k * 4, z]]; };
@@ -68,6 +101,11 @@ export function npcTick(me, pos, now) {
   let nearest = null, nd = 1e9;
   for (const n of NPCS.list) { const d = Math.hypot(n.av.position.x - pos.x, n.av.position.z - pos.z); if (d < nd) { nd = d; nearest = n; } }
   if (nearest && nd < 3.6 && now > nearest.greetT && !nearest.talking) { const L = HELLO[BOND(nearest.aff)[0]]; nearest.bub = L[Math.floor(Math.random() * L.length)].replace('{ad}', me); nearest.bubT = now + 4500; nearest.greetT = now + 90000; }
+  // iki tanıdık NPC aynı yerdeyse arada bir kendi aralarında konuşur
+  if (now > (NPCS.talkT || 0)) { NPCS.talkT = now + 18000 + Math.random() * 14000; const by = Object.fromEntries(NPCS.list.map((n) => [n.name, n]));
+    const pairs = RELS.filter(([a, b, , , L]) => L.length && by[a] && by[b] && !by[a].talking && !by[b].talking && Math.hypot(by[a].av.position.x - pos.x, by[a].av.position.z - pos.z) < 18);
+    if (pairs.length) { const [a, b, , , L] = pairs[Math.floor(Math.random() * pairs.length)]; const [la, lb] = L[Math.floor(Math.random() * L.length)]; const A = by[a], B = by[b];
+      A.bub = la; A.bubT = now + 4200; setTimeout(() => { B.bub = lb; B.bubT = performance.now() + 4200; }, 2600); } }
   if (Math.random() < 0.0025 && NPCS.list.length) { const n = NPCS.list[Math.floor(Math.random() * NPCS.list.length)]; if (!n.talking && !(n.bubT > now)) { n.bub = IDLE[Math.floor(Math.random() * IDLE.length)]; n.bubT = now + 4000; } }
 }
 
@@ -82,6 +120,7 @@ export async function npcSay(n, text, ctx) {
   const system = `Sen bir rol yapma oyununda gerçek bir insanı canlandırıyorsun. Oyun "Müzik Sokağı": İstanbul'da her müzik türüne ait mekânların olduğu sıcak, samimi bir sokak. Arkadaşlar burada buluşup müzik dinliyor.
 Adın ${n.name}. ${n.role}. Konuşma tarzın: ${n.style}. Şu an ${b?.name || 'Müzik Sokağı\'nda, kaldırımda'} bulunuyorsun${b?.genres ? '; burada ' + b.genres.map((g) => GENRE_NAMES[g]).join(', ') + ' çalınır' : ''}. Saat: ${tod}.
 Şu an çalan: ${ctx.song || 'bir şey çalmıyor'}${ctx.by ? ' (' + ctx.by + ')' : ''}.
+${relsOf(n.name).length ? 'Tanıdığın insanlar (yeri gelince bahset, dedikodu yapabilirsin): ' + relsOf(n.name).join('; ') + '.' : ''}
 Karşındaki: ${ctx.me}. Aranızdaki ilişki: ${bond} (${n.met || 0}. sohbetiniz).${n.mem.length ? ' Onun hakkında bildiklerin: ' + n.mem.join('; ') + '.' : ''}${LIB.tracks.length ? ' En çok dinlediği sanatçılar: ' + topArtists().join(', ') + '.' : ''}
 ${cand.length ? 'Ona şarkı önerirsen SADECE bu listeden seç (numarasını song alanına yaz): ' + cand.map((t, i) => `${i}) ${t.n} — ${t.a}`).join(' | ') : 'Şarkı önerme (song: -1).'}
 Kurallar: Doğal, akıcı, günlük Türkçe; 1-3 kısa cümle. Söyleneni anla ve doğrudan, mantıklı cevap ver; önceki konuşmayı ve bildiklerini hatırla, yeri gelince kullan. Kendi hayatından, mekândan, sokaktaki insanlardan bahset; ara sıra soru sor. İlişki ilerledikçe daha samimi ol. Şarkı istenirse ya da yeri gelirse listeden öner ve neden sevdiğini söyle. Bilmediğini uydurma. Asla yapay zekâ olduğunu söyleme. En fazla 1 emoji.`;

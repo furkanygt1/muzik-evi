@@ -130,20 +130,46 @@ export function drawTV(tv, v) {
 }
 
 /* ---------- ev: salon, kanepe, TV ---------- */
-export function buildHome() {
+// Ev süsleme seçenekleri (social.js DEFAULT_DECO ile aynı anahtarlar)
+export const DECO_OPTS = {
+  wall: [['krem', 'Krem', '#f1e3c6'], ['gece', 'Gece mavisi', '#2b3a55'], ['kiremit', 'Kiremit', '#c96f4a'], ['adacayi', 'Adaçayı', '#a3b18a'], ['tugla', 'Tuğla', '#9c4a32']],
+  floor: [['acik', 'Açık ahşap', ['#a47148', '#8b5e3c']], ['koyu', 'Koyu ahşap', ['#5c3d2e', '#4a3024']], ['beton', 'Beton', ['#8d8d8d', '#7f7f7f']], ['dama', 'Dama', ['#eeeeee', '#222222']]],
+  rug: [['safran', 'Safran', ['#e9c46a', '#2a9d8f']], ['kilim', 'Kilim', ['#9e2a2b', '#e09f3e']], ['gece', 'Gece', ['#1d3557', '#a8dadc']], ['yok', 'Halı yok', null]],
+  sofa: [['#2a9d8f', 'Turkuaz'], ['#9b2226', 'Bordo'], ['#3d405b', 'Lacivert'], ['#e9c46a', 'Hardal'], ['#6b705c', 'Haki']],
+  light: [['#ffd9a0', 'Sıcak'], ['#ff5fd2', 'Neon pembe'], ['#6ec6ff', 'Buz mavisi'], ['#8cff9a', 'Nane'], ['#ffb26b', 'Gün batımı']],
+};
+const pick = (k, v) => DECO_OPTS[k].find((o) => o[0] === v) || DECO_OPTS[k][0];
+function albumPoster(R, url, x, y, z, ry) {
+  const g = group(R, x, y, z); g.rotation.y = ry; box(g, 1.5, 1.5, 0.08, '#111', 0, 0, 0, { noShadow: true });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.32), new THREE.MeshBasicMaterial({ color: '#333' })); m.position.z = 0.05; g.add(m);
+  if (url) new THREE.TextureLoader().setCrossOrigin('anonymous').load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.color.set('#fff'); m.material.needsUpdate = true; });
+}
+export function buildHome(deco = {}, mine = true) {
   TVS.length = 0; SCREEN.mesh = null;
   W.reset('home'); const R = W.root; const w = 16, d = 12;
   W.bounds = { x1: -w / 2, x2: w / 2, z1: -d / 2, z2: d / 2 }; W.camBounds = { x1: -w / 2 + 0.4, x2: w / 2 - 0.4, z1: -d / 2 + 0.4, z2: d / 2 - 0.4, y2: 4.4 };
-  floor(R, w, d, patternTex('wood', '#a47148', '#8b5e3c', 4));
-  floor(R, 6, 4, patternTex('rug', '#e9c46a', '#2a9d8f', 1), 0, 0.5, 1);
-  const wm = mat('#f1e3c6'); for (const [a, b, x, z] of [[w, 0.3, 0, -d / 2], [w, 0.3, 0, d / 2], [0.3, d, -w / 2, 0], [0.3, d, w / 2, 0]]) W.wall(box(R, a, 4.8, b, '#f1e3c6', x, 2.4, z, { material: wm }));
+  const fl = pick('floor', deco.floor)[2]; floor(R, w, d, deco.floor === 'dama' ? patternTex('tile', fl[0], fl[1], 8) : patternTex(deco.floor === 'beton' ? 'tile' : 'wood', fl[0], fl[1], 4));
+  const rg = pick('rug', deco.rug)[2]; if (rg) floor(R, 6, 4, patternTex('rug', rg[0], rg[1], 1), 0, 0.5, 1);
+  const wc = pick('wall', deco.wall); const wm = wc[0] === 'tugla' ? new THREE.MeshStandardMaterial({ map: patternTex('brick', '#9c4a32', '#7e3a26', 6), roughness: 0.95 }) : mat(wc[2]);
+  for (const [a, b, x, z] of [[w, 0.3, 0, -d / 2], [w, 0.3, 0, d / 2], [0.3, d, -w / 2, 0], [0.3, d, w / 2, 0]]) W.wall(box(R, a, 4.8, b, wc[2], x, 2.4, z, { material: wm }));
   box(R, w, 0.2, d, '#e8d5b0', 0, 4.8, 0, { noShadow: true });
   tvSet(R, 0, 2.4, -d / 2 + 0.2, 0, 7, 3.9); box(R, 4, 0.5, 0.6, '#3a2a1e', 0, 0.25, -d / 2 + 0.6); W.solid(-2, 2, -d / 2, -d / 2 + 0.9);
   W.inter({ x: 0, z: -2.5, r: 2.2, icon: '📺', label: 'TV: YouTube, araştır', act: 'tv' });
-  sofa(R, 0, 2.6, '#2a9d8f'); plant(R, -6.8, -4.8); plant(R, 6.8, -4.8);
-  for (const s of [-1, 1]) { cyl(R, 0.15, 0.25, 1.6, '#333', s * 4, 0.8, 3.2, 8); sph(R, 0.3, '#fff1c1', s * 4, 1.75, 3.2, { emissive: '#ffd9a0', ei: 1.5 }); glow(R, '#ffd9a0', 2, s * 4, 1.75, 3.2); }
+  sofa(R, 0, 2.6, deco.sofa || '#2a9d8f');
+  const lc = deco.light || '#ffd9a0';
+  for (const s of [-1, 1]) { cyl(R, 0.15, 0.25, 1.6, '#333', s * 4, 0.8, 3.2, 8); sph(R, 0.3, '#fff1c1', s * 4, 1.75, 3.2, { emissive: lc, ei: 1.5 }); glow(R, lc, 2, s * 4, 1.75, 3.2); }
+  const pl = Math.max(0, Math.min(4, deco.plants ?? 2)); [[-6.8, -4.8], [6.8, -4.8], [-6.8, 4.6], [6.8, 4.6]].slice(0, pl).forEach(([x, z]) => plant(R, x, z));
   crate(R, -6, 3, 'Plaklarımdan çal');
-  box(R, 1.6, 3, 0.4, '#7a4d2c', -6.8, 1.5, 0); W.solid(-7.6, -6.4, -0.3, 0.3);
+  if (deco.shelf !== false) { box(R, 1.6, 3, 0.4, '#7a4d2c', -6.8, 1.5, 0); for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) box(R, 0.06, 0.32, 0.3, ['#e63946', '#f1faee', '#457b9d', '#ffd166', '#2a9d8f'][(i + k) % 5], -7.3 + i * 0.2, 0.55 + k * 0.7, 0, { noShadow: true }); W.solid(-7.6, -6.4, -0.3, 0.3); }
+  if (deco.fairy !== false) for (let i = 0; i < 26; i++) { const x = -7.6 + i * 0.6; sph(R, 0.06, '#fff', x, 4.2 - Math.sin((i / 25) * Math.PI) * 0.4, -d / 2 + 0.25, { emissive: lc, ei: 2.5, noShadow: true }); }
+  if (deco.disco) { const b = sph(R, 0.45, '#ddd', 0, 4.1, 0.5, { metal: 1, rough: 0.15 }); W.updaters.push((dt) => (b.rotation.y += dt)); glow(R, '#fff', 3, 0, 4.1, 0.5); }
+  if (deco.beanbags) for (const [x, z, c] of [[-4.5, -1.2, '#e76f51'], [4.5, -1.2, '#457b9d']]) { const m = sph(R, 0.6, c, x, 0.4, z, { rough: 0.9 }); m.scale.y = 0.65; W.seat(x, z, Math.PI, 0.35); }
+  (deco.posters || []).slice(0, 4).forEach((u, i) => albumPoster(R, u, i < 2 ? -w / 2 + 0.2 : w / 2 - 0.2, 2.7, i % 2 ? 2.6 : -2.6, i < 2 ? Math.PI / 2 : -Math.PI / 2));
+  if (deco.neon) { signMesh(R, deco.neon.slice(0, 16), '', '#0000', lc, 5, 0, 4.15, -d / 2 + 0.3); glow(R, lc, 4, 0, 4.15, -d / 2 + 0.6); }
+  // ziyaretçi defteri: kapının yanında küçük masa
+  box(R, 1, 0.9, 0.6, '#5c3d2e', 3, 0.45, d / 2 - 0.7); box(R, 0.6, 0.06, 0.45, '#f1e3c6', 3, 0.93, d / 2 - 0.7, { noShadow: true }); W.solid(2.5, 3.5, d / 2 - 1, d / 2);
+  W.inter({ x: 3, z: d / 2 - 1.6, r: 1.6, icon: '📖', label: 'Ziyaretçi defteri', act: 'book' });
+  if (mine) W.inter({ x: -3, z: d / 2 - 1.4, r: 1.6, icon: '🎨', label: 'Evini düzenle', act: 'deco' });
   box(R, 1.6, 2.6, 0.12, '#7a4d2c', 0, 1.3, d / 2 - 0.2); W.inter({ x: 0, z: d / 2 - 1.2, r: 1.8, icon: '🚪', label: 'Sokağa çık', act: 'exit', area: 'home' });
   W.spawn = { x: 0, z: d / 2 - 2, ry: Math.PI };
 }
