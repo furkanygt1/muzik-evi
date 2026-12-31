@@ -33,8 +33,9 @@ export const PLAYER = {
         if (mv.m > 0) this.yaw = lerpAngle(this.yaw, this.obj.rotation.y + Math.PI, 1 - Math.exp(-dt * 1.4 * mv.m));
         this.dancing = false;
       }
-      this.an = sp > 0.3 ? 'walk' : this.dancing || (W.danceZone && inZone(W.danceZone, p)) ? 'dance' : 'idle';
-      animate(this.obj, this.an, t, Math.min(1, sp / this.speed + 0.2));
+      if (sp > 0.3) this.emote = null; // yürüyünce dans biter
+      this.an = sp > 0.3 ? 'walk' : this.emote && performance.now() < this.emote.until ? this.emote.kind : this.dancing || (W.danceZone && inZone(W.danceZone, p)) ? 'dance' : 'idle';
+      animate(this.obj, this.an, this.an.startsWith('dance') ? Date.now() / 1000 : t, Math.min(1, sp / this.speed + 0.2));
     }
     this.updateCamera(dt, W);
   },

@@ -139,9 +139,9 @@ export const DECO_OPTS = {
   light: [['#ffd9a0', 'Sıcak'], ['#ff5fd2', 'Neon pembe'], ['#6ec6ff', 'Buz mavisi'], ['#8cff9a', 'Nane'], ['#ffb26b', 'Gün batımı']],
 };
 const pick = (k, v) => DECO_OPTS[k].find((o) => o[0] === v) || DECO_OPTS[k][0];
-function albumPoster(R, url, x, y, z, ry) {
-  const g = group(R, x, y, z); g.rotation.y = ry; box(g, 1.5, 1.5, 0.08, '#111', 0, 0, 0, { noShadow: true });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.32), new THREE.MeshBasicMaterial({ color: '#333' })); m.position.z = 0.05; g.add(m);
+function albumPoster(R, url, x, y, z, ry, wd = 1.5) {
+  const hd = wd === 1.5 ? 1.5 : wd * 0.6; const g = group(R, x, y, z); g.rotation.y = ry; box(g, wd, hd, 0.08, wd === 1.5 ? '#111' : '#c9a227', 0, 0, 0, { noShadow: true });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(wd - 0.18, hd - 0.18), new THREE.MeshBasicMaterial({ color: '#333' })); m.position.z = 0.05; g.add(m);
   if (url) new THREE.TextureLoader().setCrossOrigin('anonymous').load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.color.set('#fff'); m.material.needsUpdate = true; });
 }
 export function buildHome(deco = {}, mine = true) {
@@ -165,6 +165,7 @@ export function buildHome(deco = {}, mine = true) {
   if (deco.disco) { const b = sph(R, 0.45, '#ddd', 0, 4.1, 0.5, { metal: 1, rough: 0.15 }); W.updaters.push((dt) => (b.rotation.y += dt)); glow(R, '#fff', 3, 0, 4.1, 0.5); }
   if (deco.beanbags) for (const [x, z, c] of [[-4.5, -1.2, '#e76f51'], [4.5, -1.2, '#457b9d']]) { const m = sph(R, 0.6, c, x, 0.4, z, { rough: 0.9 }); m.scale.y = 0.65; W.seat(x, z, Math.PI, 0.35); }
   (deco.posters || []).slice(0, 4).forEach((u, i) => albumPoster(R, u, i < 2 ? -w / 2 + 0.2 : w / 2 - 0.2, 2.7, i % 2 ? 2.6 : -2.6, i < 2 ? Math.PI / 2 : -Math.PI / 2));
+  (deco.photos || []).slice(0, 3).forEach((u, i) => albumPoster(R, u, [-5.6, 5.6, -4][i], [2.6, 2.6, 2.4][i], [-d / 2 + 0.25, -d / 2 + 0.25, d / 2 - 0.25][i], i < 2 ? 0 : Math.PI, 1.9));
   if (deco.neon) { signMesh(R, deco.neon.slice(0, 16), '', '#0000', lc, 5, 0, 4.15, -d / 2 + 0.3); glow(R, lc, 4, 0, 4.15, -d / 2 + 0.6); }
   // ziyaretçi defteri: kapının yanında küçük masa
   box(R, 1, 0.9, 0.6, '#5c3d2e', 3, 0.45, d / 2 - 0.7); box(R, 0.6, 0.06, 0.45, '#f1e3c6', 3, 0.93, d / 2 - 0.7, { noShadow: true }); W.solid(2.5, 3.5, d / 2 - 1, d / 2);

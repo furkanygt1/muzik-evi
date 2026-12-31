@@ -24,6 +24,7 @@ export const NET = {
       .on('broadcast', { event: 'reqDone' }, ({ payload: p }) => this.fire('reqDone', p))
       .on('broadcast', { event: 'queue' }, ({ payload: p }) => this.fire('queue', p))
       .on('broadcast', { event: 'event' }, ({ payload: p }) => this.fire('event', p))
+      .on('broadcast', { event: 'wall' }, ({ payload: p }) => this.fire('wall', p))
       .on('broadcast', { event: 'act' }, ({ payload: p }) => this.fire('act', p))
       .on('broadcast', { event: 'quiz' }, ({ payload: p }) => this.fire('quiz', p))
       .on('broadcast', { event: 'quizAns' }, ({ payload: p }) => this.fire('quizAns', p))

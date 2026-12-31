@@ -19,6 +19,7 @@ const P = {
   shirt: '<path d="M8.5 3.5 3.5 6l2 5 2-1v10.5h9V10l2 1 2-5-5-2.5c-.7 1.6-2 2.5-3.5 2.5S9.2 5.1 8.5 3.5z"/>',
   tv: '<rect x="2.5" y="5" width="19" height="13" rx="2"/><path d="M8 21h8M9 2.5l3 2.5 3-2.5"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',

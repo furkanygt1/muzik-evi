@@ -1,7 +1,9 @@
 import { SP } from './spotify.js';
 import { LIB } from './library.js';
 import { NET } from './online.js';
-import { BUILDINGS, VENUES } from '../data/genres.js';
+import { BUILDINGS, VENUES, ALL_GENRES } from '../data/genres.js';
+// evde de birlikte dinlenir: ilk giren DJ, tüm türlerden çalar
+const HOME_VENUE = { id: 'home', name: 'Ev', genres: ALL_GENRES };
 
 // Oda müziği: odaya ilk giren kendi listesinden çalar; sonra gelenler aynı şarkıyı aynı saniyeden dinler.
 // Kimin listesinden çaldığı hep görünür. Sahibi çıkarsa sıra odadaki bir sonraki kişiye geçer.
@@ -10,7 +12,7 @@ export function gen(n) { const v = (n.toLocaleLowerCase('tr').match(/[aeıioöu�
 export const MUSIC = {
   area: null, cur: null, paused: false, queue: [], listeners: [], played: new Set(), endTimer: null, waitTimer: null, needApp: null,
   on(f) { this.listeners.push(f); }, emit() { this.listeners.forEach((f) => f(this)); },
-  building() { return BUILDINGS.find((b) => b.id === this.area) || VENUES.find((v) => v.id === this.area && v.genres); },
+  building() { if (this.area?.startsWith('home:')) return HOME_VENUE; return BUILDINGS.find((b) => b.id === this.area) || VENUES.find((v) => v.id === this.area && v.genres); },
   label() { const c = this.cur; if (!c) return ''; const who = c.by === NET.id ? 'Senin listenden' : `${gen(c.byName)} listesinden`; return c.reqBy ? `${c.reqBy} istedi · DJ ${c.by === NET.id ? 'sensin' : c.byName}` : who; },
   isDJ() { return !this.cur || this.cur.by === NET.id || !this.alive(this.cur); },
 

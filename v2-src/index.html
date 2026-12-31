@@ -57,11 +57,14 @@
     <button data-p="people" type="button"><span>👥</span>Kişiler</button>
     <button data-p="chat" type="button"><span>💬</span>Sohbet</button>
     <button data-p="events" type="button"><span>📅</span>Etkinlik</button>
+    <button data-p="photo" type="button"><span>📷</span>Foto</button>
     <button data-p="me" type="button"><span>👕</span>Karakter</button>
   </nav>
   <div id="banner" class="banner hidden"></div>
   <div id="vBanner" class="banner vb hidden"></div>
   <section id="quiz" class="quiz hidden" aria-live="polite"></section>
+  <div id="photoBar" class="photo-bar hidden"><button type="button" id="photoX" class="btn" aria-label="Fotoğraf modundan çık">✕</button><button type="button" id="photoShot" class="shutter" aria-label="Fotoğraf çek"></button><span class="muted">Ekranı sürükleyerek açıyı ayarla</span></div>
+  <div id="photoPrev" class="photo-prev hidden"><img id="photoImg" alt="Çekilen fotoğraf" /><div><button type="button" id="photoSave" class="btn pri">Kaydet / paylaş</button><button type="button" id="photoHome" class="btn">🖼 Evime as</button><button type="button" id="photoAgain" class="btn">Yeniden çek</button></div></div>
   <div id="joy" class="joy" aria-label="Hareket"><div id="knob" class="knob"></div></div>
   <button id="act" class="act hidden" type="button"><span id="actIcon">👆</span><b id="actLabel"></b></button>
   <div id="tags"></div>

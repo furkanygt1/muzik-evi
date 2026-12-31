@@ -4,7 +4,8 @@ import { makeAvatar, animate, LOOK_OPTS, DEFAULT_LOOK } from './core/avatar.js';
 import { initInput, INPUT } from './core/input.js';
 import { PLAYER, lerpAngle } from './core/player.js';
 import { W } from './world/world.js';
-import { setupSky, buildStreet, lightFor, doorX } from './world/street.js';
+import { setupSky, buildStreet, lightFor, doorX, updateTime, fetchWeather, updateWeather, weatherLabel, drawWall, WALL } from './world/street.js';
+import { sb, SB_URL } from './services/online.js';
 import { buildInterior, buildHome, drawScreen, BAND } from './world/interiors.js';
 import { spawnNPCs, npcSay, NPCS, npcTick, BOND, npcMet } from './world/npcs.js';
 import { SP } from './services/spotify.js';
@@ -96,9 +97,9 @@ function goArea(area, at) {
   else if (area === 'home') { HOME.owner = at?.owner || NET.id; HOME.name = at?.name || ''; HOME.deco = myHome() ? myDeco() : { ...DEFAULT_DECO, ...(at?.deco || {}) }; buildHome(HOME.deco, myHome()); if (myHome()) HOMES.save(HOME.deco, LS('ms.door') ?? true); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at?.ry ?? W.spawn.ry); }
   else { buildInterior(area); spawnNPCs(area); PLAYER.place(at?.x ?? W.spawn.x, at?.z ?? W.spawn.z, at ? at.ry : W.spawn.ry); }
   W.collectBlockers(); PLAYER.dist = GATES[area] ? 9 : area === 'street' ? 6.5 : area === 'home' ? 4.6 : 5.2; PLAYER.pitch = area === 'cinema' ? 0.22 : GATES[area] ? 0.46 : area === 'street' ? 0.32 : 0.5;
-  $('where').innerHTML = svg(AREA_ICON[area] || 'map', 18, 2) + '<span>' + esc(areaName(area)) + '</span>';
+  $('where').innerHTML = svg(AREA_ICON[area] || 'map', 18, 2) + '<span>' + esc(areaName(area)) + (['street', 'arena', 'concert', 'cinema'].includes(area) && weatherLabel() ? ' · ' + weatherLabel() : '') + '</span>';
   peerAvatars.forEach((a) => scene.remove(a)); peerAvatars.clear();
-  NET.updateProfile({ area: netArea(area) }).catch(() => { }); MUSIC.enter(area); TV.enterArea(netArea(area)); LS('ms.place', { area });
+  NET.updateProfile({ area: netArea(area) }).catch(() => { }); MUSIC.enter(netArea(area)); TV.enterArea(netArea(area)); if (area === 'street') loadWall(); LS('ms.place', { area });
 }
 function areaName(a) { if (a === 'home') return myHome() ? 'Evin' : (HOME.name ? gen(HOME.name) + ' evi' : 'Bir arkadaşın evi'); return (BUILDINGS.find((b) => b.id === a) || VENUES.find((v) => v.id === a))?.name || (a === 'home' ? 'Evin' : 'Müzik Sokağı'); }
 function tvTitle() { return W.area === 'cinema' ? '🎬 Açık Hava Sineması' : W.area === 'home' ? '📺 Evindeki TV' : '📺 ' + areaName(W.area) + ' TV'; }
@@ -112,6 +113,7 @@ function interact(it) {
   else if (it.act === 'npc') openChat(it.npc);
   else if (it.act === 'tv') TV.open(tvTitle());
   else if (it.act === 'deco') openPanel('deco');
+  else if (it.act === 'wall') openPanel('wall');
   else if (it.act === 'book') openPanel('book');
 }
 $('act').onclick = () => { const it = W.nearest(PLAYER.obj.position); if (it) interact(it); };
@@ -124,7 +126,7 @@ function updatePeers(dt, t) {
     if (p.area !== netArea(W.area)) continue; seen.add(p.id);
     let a = peerAvatars.get(p.id); if (!a || p.dirty) { if (a) scene.remove(a); a = makeAvatar(p.look || DEFAULT_LOOK); a.position.set(p.x, 0, p.z); scene.add(a); peerAvatars.set(p.id, a); p.dirty = false; }
     const k = 1 - Math.exp(-dt * 8); a.position.x += (p.x - a.position.x) * k; a.position.z += (p.z - a.position.z) * k; a.rotation.y = lerpAngle(a.rotation.y, p.r, k);
-    animate(a, p.an || 'idle', t); a.position.y = p.an === 'sit' ? 0.08 : 0;
+    animate(a, p.an || 'idle', (p.an || '').startsWith('dance') ? Date.now() / 1000 : t); a.position.y = p.an === 'sit' ? 0.08 : 0;
     let tag = $('tag_' + p.id); if (!tag) { tag = document.createElement('div'); tag.id = 'tag_' + p.id; tags.appendChild(tag); }
     const bub = p.bubT > performance.now(); tag.className = bub ? 'bub' : ''; tag.textContent = bub ? p.bub : p.name;
     tmpV.set(a.position.x, 2.35, a.position.z).project(camera); tag.style.display = tmpV.z < 1 ? 'block' : 'none'; tag.style.left = (tmpV.x * 0.5 + 0.5) * innerWidth + 'px'; tag.style.top = (-tmpV.y * 0.5 + 0.5) * innerHeight + 'px';
@@ -137,7 +139,7 @@ function updatePeers(dt, t) {
     tmpV.set(n.av.position.x, n.av.position.y + 2.3, n.av.position.z).project(camera); tag.style.display = tmpV.z < 1 ? 'block' : 'none'; tag.style.left = (tmpV.x * 0.5 + 0.5) * innerWidth + 'px'; tag.style.top = (-tmpV.y * 0.5 + 0.5) * innerHeight + 'px'; });
   tags.querySelectorAll('.npc').forEach((el) => !live.has(el.id) && el.remove());
 }
-NET.onEvent('chat', (m) => { const p = NET.peers.get(m.id); if (p) { p.bub = m.text; p.bubT = performance.now() + 6000; } CHAT.push(m); if (panel === 'chat') renderChat(); else toast('💬 ' + m.name + ': ' + m.text); });
+NET.onEvent('chat', (m) => { const p = NET.peers.get(m.id); if (p) { p.bub = m.audio ? '🎤 Sesli mesaj' : m.text; p.bubT = performance.now() + 6000; } CHAT.push(m); if (panel === 'chat') renderChat(); else toast('💬 ' + m.name + ': ' + m.text); });
 const CHAT = [];
 
 /* ---------- müzik çubuğu ---------- */
@@ -161,10 +163,10 @@ function togglePause() { MUSIC.autoHold = false; if (MUSIC.paused) { MUSIC.resum
 
 /* ================= PANELLER: harita, müzik, kişiler, sohbet ================= */
 let panel = null;
-document.querySelector('.dock').onclick = (e) => { const b = e.target.closest('button'); if (!b || !b.dataset.p) return; if (b.dataset.p === 'me') { backHome(); return; } openPanel(b.dataset.p); };
+document.querySelector('.dock').onclick = (e) => { const b = e.target.closest('button'); if (!b || !b.dataset.p) return; if (b.dataset.p === 'me') { backHome(); return; } if (b.dataset.p === 'photo') { PHOTO.open(); return; } openPanel(b.dataset.p); };
 $('sClose').onclick = () => closePanel();
 function closePanel() { panel = null; $('sheet').classList.add('hidden'); }
-function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat, events: renderEvents, deco: renderDeco, book: renderBook })[p](); }
+function openPanel(p) { panel = p; $('sheet').classList.remove('hidden'); ({ map: renderMap, music: renderMusic, people: renderPeople, chat: renderChat, events: renderEvents, deco: renderDeco, book: renderBook, wall: renderWall })[p](); }
 function renderMap() {
   $('sTitle').innerHTML = svg('map', 22, 2) + ' Harita';
   // dikey şema: sokak yukarıdan (batı, Arena) aşağı (doğu, konser) akar; mekânlar solda, evin/park/sinema sağda
@@ -237,6 +239,66 @@ async function syncProfile() {
 }
 const saveProfile = () => SP.me?.id && PROFILES.save(SP.me.id, PROFILE.name, PROFILE.look);
 
+/* ---------- sesli mesaj (en çok 15 sn) ---------- */
+const REC = { mr: null, chunks: [], t0: 0, timer: 0 };
+async function toggleRec() {
+  if (REC.mr) { REC.mr.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast('Bu tarayıcı ses kaydını desteklemiyor'); return; }
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('Mikrofon izni verilmedi'); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(st, type ? { mimeType: type } : undefined); REC.mr = mr; REC.chunks = []; REC.t0 = Date.now();
+  mr.ondataavailable = (e) => e.data.size && REC.chunks.push(e.data);
+  mr.onstop = async () => { st.getTracks().forEach((t) => t.stop()); clearInterval(REC.timer); REC.mr = null; const dur = Math.max(1, Math.round((Date.now() - REC.t0) / 1000)); $('cMic') && ($('cMic').textContent = '🎤');
+    const blob = new Blob(REC.chunks, { type: mr.mimeType || 'audio/webm' }); if (blob.size < 800) return;
+    const ext = blob.type.includes('mp4') ? 'm4a' : 'webm', path = `voice/${NET.id}-${Date.now()}.${ext}`; toast('🎤 Gönderiliyor…');
+    const { error } = await sb.storage.from('media').upload(path, blob, { contentType: blob.type.split(';')[0], upsert: false }); if (error) { toast('Sesli mesaj gönderilemedi'); return; }
+    const m = { id: NET.id, name: PROFILE.name, text: '🎤 Sesli mesaj', audio: `${SB_URL}/storage/v1/object/public/media/${path}`, dur }; NET.send('chat', m); CHAT.push(m); PLAYER.bub = '🎤 Sesli mesaj'; if (panel === 'chat') renderChat(); };
+  mr.start(); REC.timer = setInterval(() => { const s2 = Math.round((Date.now() - REC.t0) / 1000); $('cMic') && ($('cMic').textContent = '⏹ ' + s2); if (s2 >= 15) mr.stop(); }, 250); toast('⏺ Kayıt başladı, bitirmek için tekrar dokun');
+}
+
+/* ---------- dans figürleri: aynı dansı yapanlar senkron oynar ---------- */
+const DANCES = [['dance', '🕺', 'Salla'], ['dance2', '🙌', 'Eller havaya'], ['dance3', '🌀', 'Dön zıpla'], ['dance4', '🤖', 'Robot']];
+function setupDance() {
+  const b = document.createElement('button'); b.id = 'danceBtn'; b.type = 'button'; b.className = 'dance-btn'; b.textContent = '💃'; b.setAttribute('aria-label', 'Dans et');
+  const m = document.createElement('div'); m.id = 'danceMenu'; m.className = 'dance-menu hidden'; m.innerHTML = DANCES.map(([k, i, n]) => `<button type="button" data-d="${k}"><span>${i}</span>${n}</button>`).join('') + '<button type="button" data-d="stop"><span>✋</span>Dur</button>';
+  $('hud').append(b, m); b.onclick = () => m.classList.toggle('hidden');
+  m.onclick = (e) => { const d = e.target.closest('[data-d]'); if (!d) return; m.classList.add('hidden'); PLAYER.emote = d.dataset.d === 'stop' ? null : { kind: d.dataset.d, until: performance.now() + 20000 }; };
+}
+let syncT = 0;
+function checkSync(now) { if (!PLAYER.an?.startsWith('dance') || now < syncT) return; const P = PLAYER.obj.position; const mates = [...NET.peers.values()].filter((p) => p.area === netArea(W.area) && p.an === PLAYER.an && Math.hypot(p.x - P.x, p.z - P.z) < 7);
+  if (mates.length) { syncT = now + 25000; toast(`🔥 Senkron dans! ${mates.map((p) => p.name).join(', ')} ile`); } }
+
+/* ---------- fotoğraf modu ---------- */
+const PHOTO = { on: false, shoot: false, last: null,
+  open() { closePanel(); this.on = true; document.body.classList.add('photo'); $('photoBar').classList.remove('hidden'); $('photoPrev').classList.add('hidden'); },
+  close() { this.on = false; document.body.classList.remove('photo'); $('photoBar').classList.add('hidden'); $('photoPrev').classList.add('hidden'); },
+  taken(url) { this.last = url; $('photoImg').src = url; $('photoPrev').classList.remove('hidden'); $('photoHome').classList.toggle('hidden', W.area !== 'home' || !myHome()); flash(); },
+  async save() { const blob = await (await fetch(this.last)).blob(); const f = new File([blob], `muzik-sokagi-${Date.now()}.jpg`, { type: 'image/jpeg' });
+    try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: 'Müzik Sokağı' }); return; } } catch { return; }
+    const a = document.createElement('a'); a.href = this.last; a.download = f.name; a.click(); },
+  async hang() { const blob = await (await fetch(this.last)).blob(); const path = `photos/${NET.id}-${Date.now()}.jpg`; toast('🖼 Asılıyor…');
+    const { error } = await sb.storage.from('media').upload(path, blob, { contentType: 'image/jpeg' }); if (error) { toast('Fotoğraf yüklenemedi'); return; }
+    const d = myDeco(); const nd = { ...d, photos: [`${SB_URL}/storage/v1/object/public/media/${path}`, ...(d.photos || [])].slice(0, 3) }; LS('ms.deco', nd); HOMES.save(nd, LS('ms.door') ?? true);
+    const p = PLAYER.obj.position; this.close(); goArea('home', { owner: NET.id, x: p.x, z: p.z, ry: PLAYER.obj.rotation.y }); toast('🖼 Fotoğraf duvarına asıldı'); },
+};
+function flash() { const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f); setTimeout(() => f.remove(), 400); }
+
+/* ---------- ortak şarkı duvarı ---------- */
+async function loadWall() { let data = null; try { ({ data } = await sb.from('wall_songs').select('*').order('created_at', { ascending: false }).limit(30)); } catch { } if (data) { drawWall(data); if (panel === 'wall') renderWall(); } }
+NET.onEvent('wall', () => W.area === 'street' && loadWall());
+function renderWall() {
+  $('sTitle').textContent = '🎵 Şarkı duvarı'; const L = WALL.list;
+  $('sBody').innerHTML = `<p class="muted" style="margin-top:0">Sokaktaki herkesin astığı şarkılar. Dokun, kendi Spotify'ında çalsın.</p>
+    <div class="wall-grid">${L.map((it, i) => `<button type="button" data-w="${i}"><img src="${esc(it.track.img || '')}" alt="" loading="lazy"><b>${esc(it.track.n)}</b><small>${esc(it.track.a)} · ${esc(it.by_name || '')}</small></button>`).join('') || '<p class="muted">Duvar boş.</p>'}</div>
+    <h3 class="qh" style="margin-top:14px">Duvara şarkı as</h3><input class="search" id="wQ" placeholder="Listende ara" /><div id="wList"></div>`;
+  $('sBody').querySelector('.wall-grid').onclick = async (e) => { const b = e.target.closest('[data-w]'); if (!b) return; const t = L[+b.dataset.w].track; if (!SP.on) { toast('Önce Spotify\'ı bağla'); return; } const r = await SP.play('spotify:track:' + t.id, 0); if (r?.needApp) toast('Spotify\'ı bir kez açman gerekiyor'); else toast('🎵 Çalıyor: ' + t.n); };
+  const draw = (q) => { $('wList').innerHTML = q ? LIB.tracks.filter((t) => (t.n + ' ' + t.a).toLocaleLowerCase('tr').includes(q)).slice(0, 20).map((t) => `<button class="row" type="button" data-id="${t.id}"><img src="${esc(t.img)}" alt=""><span class="grow"><b>${esc(t.n)}</b><small>${esc(t.a)}</small></span><span class="tag">📌 As</span></button>`).join('') || '<p class="muted">Bulunamadı.</p>' : ''; };
+  $('wQ').oninput = (e) => draw(e.target.value.toLocaleLowerCase('tr').trim());
+  $('wList').onclick = async (e) => { const r = e.target.closest('[data-id]'); if (!r) return; const t = LIB.tracks.find((x) => x.id === r.dataset.id);
+    const { error } = await sb.from('wall_songs').insert({ track: { id: t.id, n: t.n, a: t.a, img: t.img }, by_name: (PROFILE.name || 'Biri').slice(0, 20), by_id: NET.id });
+    if (error) { toast('Asılamadı'); return; } NET.send('wall', {}); ACT.post('📌', `'${t.n}' şarkısını duvara astı`, 'street'); toast('📌 Duvara asıldı'); loadWall(); };
+}
+
 const whereOf = (a) => (a?.startsWith('home:') ? (a === 'home:' + NET.id ? 'Senin evinde' : 'Bir evde') : areaName(a) || 'Sokakta');
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'şimdi' : m < 60 ? m + ' dk önce' : Math.round(m / 60) + ' sa önce'; };
 function renderPeople() {
@@ -290,12 +352,12 @@ const dat = (n) => { const v = (n.toLocaleLowerCase('tr').match(/[aeıioöuü]/g
 const QUICK = ['Nasılsın?', 'Ne dinliyorsun?', 'Bana bir şarkı öner', 'Burası nasıl bir yer?', 'Kendinden bahset'];
 function renderChat(typing = false) {
   const n = chatNPC; $('sTitle').textContent = n ? '💬 ' + n.name : '💬 Sohbet';
-  const msgs = n ? n.hist.map((m) => ({ me: m.role === 'user', name: m.role === 'user' ? PROFILE.name : n.name, text: m.content, song: m.song })) : CHAT.slice(-40).map((m) => ({ me: m.id === NET.id, name: m.name, text: m.text }));
+  const msgs = n ? n.hist.map((m) => ({ me: m.role === 'user', name: m.role === 'user' ? PROFILE.name : n.name, text: m.content, song: m.song })) : CHAT.slice(-40).map((m) => ({ me: m.id === NET.id, name: m.name, text: m.text, audio: m.audio, dur: m.dur }));
   const [bl, bh] = n ? BOND(n.aff || 0) : [];
   $('sBody').innerHTML = `${n ? `<p class="muted" style="margin-top:0">${esc(n.role)} · <span style="color:#ffd166">${bh} ${esc(bl)}</span></p>` : '<p class="muted" style="margin-top:0">Sokaktaki herkesle sohbet. Bir müdavimle konuşmak için yanına git.</p>'}
-    <div id="cLog" class="clog">${msgs.map((m) => `<div class="msg ${m.me ? 'me' : ''}">${m.me ? '' : `<small>${esc(m.name)}</small>`}${esc(m.text)}${m.song ? `<button type="button" class="song-chip" data-sid="${esc(m.song.id)}">🎵 ${esc(m.song.n)} — ${esc(m.song.a)}<b>${MUSIC.isDJ() ? '▶ Çal' : '＋ İste'}</b></button>` : ''}</div>`).join('')}${typing ? `<div class="msg typing"><small>${esc(n.name)}</small><i></i><i></i><i></i></div>` : ''}</div>
+    <div id="cLog" class="clog">${msgs.map((m) => `<div class="msg ${m.me ? 'me' : ''}">${m.me ? '' : `<small>${esc(m.name)}</small>`}${m.audio ? `<button type="button" class="voice" data-au="${esc(m.audio)}">▶ Sesli mesaj · ${m.dur || ''} sn</button>` : esc(m.text)}${m.song ? `<button type="button" class="song-chip" data-sid="${esc(m.song.id)}">🎵 ${esc(m.song.n)} — ${esc(m.song.a)}<b>${MUSIC.isDJ() ? '▶ Çal' : '＋ İste'}</b></button>` : ''}</div>`).join('')}${typing ? `<div class="msg typing"><small>${esc(n.name)}</small><i></i><i></i><i></i></div>` : ''}</div>
     ${n ? `<div class="chips qk">${QUICK.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-    <div style="display:flex;gap:8px"><input class="search" id="cIn" placeholder="${n ? esc(dat(n.name)) + ' bir şey yaz…' : 'Herkese yaz…'}" style="margin:0" maxlength="200"/><button class="btn pri" type="button" id="cGo">Gönder</button></div>`;
+    <div style="display:flex;gap:8px">${n ? '' : '<button class="btn mic" type="button" id="cMic" aria-label="Sesli mesaj kaydet">🎤</button>'}<input class="search" id="cIn" placeholder="${n ? esc(dat(n.name)) + ' bir şey yaz…' : 'Herkese yaz…'}" style="margin:0" maxlength="200"/><button class="btn pri" type="button" id="cGo">Gönder</button></div>`;
   $('cLog').scrollTop = 1e9;
   $('cLog').onclick = (e) => { const c = e.target.closest('[data-sid]'); if (!c) return; const t = LIB.tracks.find((x) => x.id === c.dataset.sid); if (!t) return; if (MUSIC.isDJ() && MUSIC.building()) { MUSIC.playMine(t); toast('🎵 Çalıyor: ' + t.n); } else if (MUSIC.building()) { MUSIC.request(t); toast('＋ Sıraya eklendi: ' + t.n); } else toast('Bir mekâna girince çalabilirsin'); };
   const send = async (txt) => { const v = (txt ?? $('cIn').value).trim(); if (!v) return; $('cIn').value = '';
@@ -305,6 +367,8 @@ function renderChat(typing = false) {
     else { const m = { id: NET.id, name: PROFILE.name, text: v.slice(0, 200) }; NET.send('chat', m); CHAT.push(m); PLAYER.bub = v; renderChat(); } };
   $('cGo').onclick = () => send(); $('cIn').onkeydown = (e) => { if (e.key === 'Enter') send(); };
   document.querySelector('.qk')?.addEventListener('click', (e) => { const q = e.target.closest('[data-q]'); if (q) send(q.dataset.q); });
+  $('cLog').addEventListener('click', (e) => { const v = e.target.closest('[data-au]'); if (v) new Audio(v.dataset.au).play().catch(() => toast('Ses çalınamadı')); });
+  $('cMic') && ($('cMic').onclick = () => toggleRec());
 }
 
 const _close = closePanel; window.closePanel = () => { if (chatNPC) chatNPC.talking = false; chatNPC = null; _close(); };
@@ -323,12 +387,14 @@ function frame() {
     NET.tick(dt, { area: netArea(W.area), x: PLAYER.obj.position.x, z: PLAYER.obj.position.z, r: PLAYER.obj.rotation.y, an: PLAYER.an });
     updatePeers(dt, t);
     BAND.playing = !!(MUSIC.cur && !MUSIC.paused && (!SP.on || SP.state?.playing !== false));
-    TV.frame(camera);
+    TV.frame(camera); checkSync(performance.now());
     scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreen(t, MUSIC.cur?.track, MUSIC.label(), BAND.playing); }
     pollT -= dt; if (pollT < 0) { pollT = 5; SP.poll(); }
     if (INPUT.tap) INPUT.tap = null;
   }
-  renderer.render(scene, camera); requestAnimationFrame(frame);
+  if (MODE === 'world') updateWeather(dt, camera);
+  renderer.render(scene, camera); if (PHOTO.shoot) { PHOTO.shoot = false; PHOTO.taken(renderer.domElement.toDataURL('image/jpeg', 0.9)); }
+  requestAnimationFrame(frame);
 }
 
 /* ================= BAŞLANGIÇ ================= */
@@ -358,6 +424,9 @@ checkUpdate(); document.addEventListener('visibilitychange', () => document.visi
   EVENTS.load().then(checkEvents); setInterval(() => MODE === 'world' && checkEvents(), 30000);
   SP.listeners.push(() => MODE === 'home' && renderSpotifyCard());
   initInput(renderer.domElement);
+  setupDance(); updateTime(); fetchWeather().then(() => MODE === 'world' && ($('where').innerHTML = svg(AREA_ICON[W.area] || 'map', 18, 2) + '<span>' + esc(areaName(W.area)) + (weatherLabel() && ['street', 'arena', 'concert', 'cinema'].includes(W.area) ? ' · ' + weatherLabel() : '') + '</span>'));
+  setInterval(updateTime, 60000); setInterval(fetchWeather, 15 * 60000);
+  $('photoShot').onclick = () => (PHOTO.shoot = true); $('photoX').onclick = () => PHOTO.close(); $('photoSave').onclick = () => PHOTO.save(); $('photoHome').onclick = () => PHOTO.hang(); $('photoAgain').onclick = () => $('photoPrev').classList.add('hidden');
   QUIZ.init({ area: () => netArea(W.area), name: () => PROFILE.name || 'Biri', where: () => areaName(W.area) });
   TV.init({ area: () => netArea(W.area), name: () => PROFILE.name || 'Biri', title: tvTitle, seated: () => !!PLAYER.sitting, autoWatch: () => W.area === 'cinema' || !!PLAYER.sitting,
     sitNear: () => { if (PLAYER.sitting) return PLAYER.sitting; const p = PLAYER.obj.position; let b = null, bd = 1e9; for (const st of W.seats) { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; b = st; } } if (b && bd < 16) PLAYER.sit(b); if (b) PLAYER.pitch = innerWidth < innerHeight ? 0.34 : 0.14; return b; } });
@@ -365,6 +434,6 @@ checkUpdate(); document.addEventListener('visibilitychange', () => document.visi
   const dock = document.querySelector('.dock'); const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'dock-tg'; tg.setAttribute('aria-label', 'Menüyü aç/kapat');
   const setDock = (open) => { dock.classList.toggle('closed', !open); tg.innerHTML = `<span>${svg(open ? 'close' : 'menu', 24, 2.2)}</span>${open ? 'Gizle' : 'Menü'}`; tg.setAttribute('aria-expanded', open); LS('ms.dock', open); };
   dock.prepend(tg); setDock(LS('ms.dock') ?? !isMobile); tg.onclick = (e) => { e.stopPropagation(); setDock(dock.classList.contains('closed')); };
-  document.querySelectorAll('.dock button[data-p]').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', events: 'calendar', me: 'shirt' }[b.dataset.p], 26); });
+  document.querySelectorAll('.dock button[data-p]').forEach((b) => { b.querySelector('span').innerHTML = svg({ map: 'map', music: 'music', people: 'people', chat: 'chat', events: 'calendar', photo: 'camera', me: 'shirt' }[b.dataset.p], 26); });
   window.__MS = { W, PLAYER, MUSIC, NET, LIB, SP, TV, goArea, enterWorld, openPanel, NPCS, interact };
 })();
